@@ -1,13 +1,86 @@
-# Application Name Here
+# KGB — Knowledge Graph Builder
 
-Application description here.
+**KGB** is a Python CLI tool that extracts knowledge graph triples from raw text documents using a Large Language Model (LLM). It produces a JSON knowledge graph file compatible with both [NetworkX](https://networkx.org/) and [D3.js](https://d3js.org/).
 
-# Feature Status Reference
+## Setup and Installation
 
-| Feature Status | Meaning                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| NOT_STARTED    | No work done on this feature yet                                                                               |
-| IN_PROGRESS    | Feature is currently being worked on                                                                           |
-| PENDING_REVIEW | Feature code is completed, but has not passed code review yet                                                  |
-| COMPLETE       | Feature code is completed and has passed code review                                                           |
-| REVIEW_FAILED  | Feature code was completed but has failed code reivew (a fix feature `F<feature-num>-<review-num>` is created) |
+### Prerequisites
+- Python 3.13+
+- An OpenAI-compatible API endpoint
+
+### Install
+```bash
+uv sync
+```
+
+### Environment Variables
+```bash
+export OPENAI_API_KEY="your-api-key"
+export OPENAI_BASE_URL="your-openai-base-url"
+```
+
+### Usage
+```bash
+kgb extract \
+  --input document.txt \
+  --output graph.json \
+  --model azure.gpt-5-mini \
+  --entities person organization technology \
+  --relationships works-on depends-on \
+  --concurrency 5
+```
+
+## Codebase Layout
+
+```
+kgb/
+├── src/kgb/                      # Main package
+│   ├── __init__.py               # Package initialization
+│   ├── cli.py                    # CLI entry point (click-based command interface)
+│   ├── models.py                 # Core Pydantic domain models (Chunk, Triple, Provenance, etc.)
+│   │
+│   ├── ingestion/                # Document input and chunking
+│   │   ├── __init__.py
+│   │   ├── reader.py             # File reading logic (.txt, .md) with UTF-8 handling
+│   │   └── chunking.py           # Rolling-window chunking with configurable size/overlap
+│   │
+│   ├── extraction/               # LLM-based triple extraction
+│   │   ├── __init__.py
+│   │   ├── schemas.py            # Pydantic models for LLM structured output
+│   │   ├── prompts.py            # Prompt templates for triple extraction
+│   │   └── extractor.py          # Async LLM client (openai.chat.completions.parse)
+│   │
+│   ├── postprocessing/           # Data cleaning and deduplication
+│   │   ├── __init__.py
+│   │   ├── normalization.py      # Text normalization (whitespace, case, Unicode NFC)
+│   │   └── deduplication.py      # Exact deduplication of normalized triples
+│   │
+│   └── output/                   # Graph construction and serialization
+│       ├── __init__.py
+│       └── graph.py              # NetworkX graph building and node-link JSON export
+│
+└── tests/                        # Test suite
+    ├── __init__.py
+    ├── conftest.py               # Pytest fixtures and configuration
+    ├── test_chunking.py          # Unit tests for chunking logic
+    ├── test_normalization.py     # Unit tests for text normalization
+    ├── test_deduplication.py     # Unit tests for deduplication
+    ├── test_extraction.py        # Integration tests with mocked LLM responses
+    └── test_graph.py             # Unit tests for NetworkX graph construction
+```
+
+## Architecture
+
+The pipeline follows a linear flow through four feature packages:
+
+1. **ingestion** → Reads files and chunks them into overlapping windows
+2. **extraction** → Sends chunks to LLM (async with concurrency control) and parses triples
+3. **postprocessing** → Normalizes and deduplicates extracted triples
+4. **output** → Builds NetworkX graph with provenance metadata and exports to JSON
+
+**Design principles:**
+- Clean module boundaries with minimal coupling between packages
+- Async processing with configurable concurrency (`asyncio.Semaphore`)
+- Fail-fast error handling (crashes with full stack trace on LLM failures)
+- Pydantic models for all domain data structures
+- Python logging with INFO default, DEBUG via `--verbose` flag
