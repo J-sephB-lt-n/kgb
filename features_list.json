@@ -3,11 +3,88 @@
   "all_features": [
     {
       "id": "F01",
-      "name": "feature name here",
-      "description": "feature description here",
+      "name": "Project Scaffolding & Configuration",
+      "description": "Set up pyproject.toml with dependencies (openai, pydantic, networkx, rich, click), configure console entry point for kgb command, create package structure (src/kgb/ with all subpackages), environment variable validation (crash if OPENAI_API_KEY or OPENAI_BASE_URL missing). Testable outcome: Running 'kgb --help' works.",
       "status": "NOT_STARTED",
-      "last_updated_at": "2026-02-21T12:54:26+00:00",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
       "dependencies": [],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F02",
+      "name": "Core Domain Models",
+      "description": "Define Pydantic models in models.py: Chunk, Triple, Provenance, Entity, etc. Testable outcome: Models can be instantiated and validated.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F01"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F03",
+      "name": "Document Ingestion & Chunking",
+      "description": "Implement reader.py to read .txt and .md files as UTF-8. Implement chunking.py with rolling-window chunking (configurable size/overlap) and smart boundary detection. Testable outcome: Given a text file, produce a list of overlapping chunks.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F02"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F04",
+      "name": "LLM Triple Extraction",
+      "description": "Implement schemas.py with Pydantic models for LLM structured output. Create prompts.py with prompt templates incorporating entity/relationship constraints. Build extractor.py with async LLM client using chat.completions.parse(), temperature=0. Testable outcome: Given a chunk, return a list of extracted triples (with mocked LLM).",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F03"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F05",
+      "name": "Normalization & Deduplication",
+      "description": "Implement normalization.py with whitespace stripping, Unicode NFC normalization, and lowercase canonicalization. Implement deduplication.py with exact deduplication of normalized triples. Testable outcome: Given raw triples with duplicates, return deduplicated set.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F04"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F06",
+      "name": "Graph Construction & Output",
+      "description": "Implement graph.py to build NetworkX directed multigraph from triples, attach provenance metadata to edges, and serialize to node-link JSON format. Testable outcome: Given triples, produce valid NetworkX-compatible JSON.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F05"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F07",
+      "name": "CLI Interface & User Experience",
+      "description": "Implement cli.py with 'kgb extract' command and all arguments. Add cost estimation (chunk count) and user confirmation prompt (y/n). Add Rich progress bar with contextual text (chunk X/Y in document A/B). Add summary output (nodes, edges, duplicates removed). Wire together the entire pipeline (ingestion → extraction → postprocessing → output). Testable outcome: Full end-to-end extraction works from command line.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F06"
+      ],
+      "failed_review_count": 0
+    },
+    {
+      "id": "F08",
+      "name": "Testing & Documentation",
+      "description": "Write unit tests for chunking, normalization, deduplication, and graph construction. Write integration test with mocked LLM responses. Update README with complete setup/usage instructions. Testable outcome: Test suite passes, README is accurate.",
+      "status": "NOT_STARTED",
+      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "dependencies": [
+        "F07"
+      ],
       "failed_review_count": 0
     }
   ]
