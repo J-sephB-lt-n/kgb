@@ -139,8 +139,10 @@ async def run_pipeline(
                 description="Extracting triples...", total=total_chunks
             )
 
-        async def _extract_with_progress(doc_idx: int, chunk: Chunk) -> list[Triple]:
-            """Call extract_triples and advance the progress bar on completion."""
+        async def _extract_with_progress(
+            chunk_num: int, doc_idx: int, chunk: Chunk
+        ) -> list[Triple]:
+            """Call extract_triples, update the progress description, and advance the bar."""
             result = await extract_triples(
                 chunk=chunk,
                 client=client,
@@ -150,12 +152,16 @@ async def run_pipeline(
                 relationship_types=relationship_types,
             )
             if progress and rich_progress is not None:
+                description = (
+                    f"chunk {chunk_num}/{total_chunks} in document {doc_idx}/{num_files}"
+                )
+                rich_progress.update(task_id, description=description)
                 rich_progress.advance(task_id)
             return result
 
         coroutines = [
-            _extract_with_progress(doc_idx, chunk)
-            for doc_idx, chunk in all_chunks
+            _extract_with_progress(chunk_num=chunk_num, doc_idx=doc_idx, chunk=chunk)
+            for chunk_num, (doc_idx, chunk) in enumerate(all_chunks, start=1)
         ]
         results: list[list[Triple]] = await asyncio.gather(*coroutines)
 
