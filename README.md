@@ -62,7 +62,9 @@ kgb/
 └── tests/                        # Test suite
     ├── __init__.py
     ├── conftest.py               # Pytest fixtures and configuration
-    ├── test_chunking.py          # Unit tests for chunking logic
+    ├── test_cli.py               # Unit tests for CLI scaffolding (F01)
+    ├── test_models.py            # Unit tests for core domain models (F02)
+    ├── test_ingestion.py         # Unit tests for file reading and chunking (F03)
     ├── test_normalization.py     # Unit tests for text normalization
     ├── test_deduplication.py     # Unit tests for deduplication
     ├── test_extraction.py        # Integration tests with mocked LLM responses

@@ -67,3 +67,17 @@ The default should be set to --concurrency 1.
 **Boundary search window**: The smart boundary detection looks backwards from the tentative `end` position by at most `min(chunk_overlap, 200)` characters when searching for a paragraph/sentence/whitespace break. The fall-back is a hard character cut. This window size avoids excessively short chunks while still preferring clean boundaries.
 
 **`read_file` extension check is case-insensitive**: `.TXT` and `.MD` (upper-case) are accepted in addition to `.txt` and `.md`. This avoids surprises on case-preserving filesystems.
+
+## F03 — Tests (test-writer notes)
+
+**`tests/test_ingestion.py` is the new test file** for F03. It imports `read_file` from `kgb.ingestion.reader` and `chunk_text` from `kgb.ingestion.chunking`. Both functions do not yet exist — all tests will fail at the import/collection stage with `ImportError` until the Code agent implements the two modules. Pre-existing tests (39 in `test_cli.py` + `test_models.py`) are unaffected.
+
+**Import error is expected in the red phase**: The test runner reports `ImportError: cannot import name 'read_file' from 'kgb.ingestion.reader'`. This is correct TDD behaviour.
+
+**`ValueError` match pattern for unsupported extension**: `test_read_file_value_error_mentions_extension` asserts the error message matches `r"\.zip"`. The Code agent's `ValueError` message for unsupported extensions must include the actual extension string (e.g. `".zip"`) so users know what went wrong.
+
+**Empty / whitespace-only text**: `chunk_text` must return `[]` for both `""` and whitespace-only strings (e.g. `"   \n\t  "`). The `Chunk` model's non-empty-text validator means no chunk can be emitted for such input anyway, but the function should guard before the loop.
+
+**Smart boundary test tolerance**: The paragraph-boundary and sentence-boundary tests (`test_chunk_text_prefers_paragraph_boundary`, `test_chunk_text_prefers_sentence_boundary`) are intentionally lenient — they check that chunks end near a boundary, not at an exact offset. The critical correctness guarantee is the offset invariant (Group 7), not the exact boundary snapping position. The Code agent should not over-engineer boundary detection to pass the boundary tests at the expense of the offset invariant.
+
+**`tests/test_chunking.py` is empty**: The plan created `test_ingestion.py` as the single test file for F03. The empty `test_chunking.py` stub was pre-scaffolded and can be left empty — it does not need to be filled. The Code agent should not worry about it.
