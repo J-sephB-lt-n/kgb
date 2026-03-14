@@ -133,3 +133,19 @@ The default should be set to --concurrency 1.
 **`normalize_text("")` must return `""` without raising**: The empty-string test (`test_normalize_text_empty_string_returns_empty_string`) verifies no crash occurs. The Code agent should guard against downstream `ValidationError` from empty entity names at the `normalize_triple` level (i.e., if normalization would produce an empty name, Pydantic validation will raise — this is intentional fail-fast behaviour documented in the plan).
 
 **Unicode NFC test uses known fixture values**: The NFC test verifies that `"\u00e9"` (pre-composed é) and `"e\u0301"` (e + combining accent, two codepoints) normalize to the same string. The test asserts `unicodedata.is_normalized("NFC", decomposed)` is False to ensure the fixture exercises the NFC path (not a trivially no-op case).
+
+## F06 — Graph Construction & Output
+
+**Two public functions in graph.py**: `build_graph(triples: list[Triple]) -> nx.MultiDiGraph` constructs the graph; `write_graph(graph: nx.MultiDiGraph, output_path: str | Path) -> None` serializes and writes it. Both are re-exported from `src/kgb/output/__init__.py`. The F07 CLI agent should call them in sequence and can use `graph.number_of_nodes()` / `graph.number_of_edges()` between the two calls to compute the summary output.
+
+**Node identity = normalized entity name**: Node IDs are the normalized `entity_type.name` strings (already normalized by F05). `entity_type` is stored as a node attribute under the key `"type"`. When the same entity name appears in multiple triples with conflicting `entity_type` values, first-seen type wins (consistent with F05 first-occurrence-wins deduplication).
+
+**Provenance is stored NESTED on edges**: Each edge carries a `"provenance"` sub-dict with keys `"source_file"`, `"chunk_start"`, `"chunk_end"` — matching the PRD FR-7 JSON schema exactly. This is important: the Code agent must NOT store provenance as flat edge attributes. The `relationship` predicate is stored as the flat `"relationship"` key.
+
+**Multigraph preserves all triples**: `build_graph` does NOT deduplicate. In the normal pipeline, F05 deduplication runs before F06, so this is only relevant when `build_graph` is called directly in tests with parallel edges. Each `Triple` in the input list becomes one edge.
+
+**`nx.node_link_data()` serialization**: Use `nx.node_link_data(G)` with default args for NetworkX ≥ 3.6. Verify that links use `"source"` and `"target"` keys (not `"from"`/`"to"`) in the actual output — if not, pass `edges="links"` kwarg. The `graph.py` Code agent should run a quick sanity check against actual NetworkX output during implementation.
+
+**`write_graph` uses `pathlib.Path` internally**: Accept `str | Path` and convert with `Path(output_path)` before opening, per AGENTS.md cross-platform path requirements.
+
+**`tests/test_graph.py` is the new test file** for F06 (currently an empty stub). All existing 148 tests (F01–F05) are unaffected. Pre-existing empty stubs (`test_chunking.py`, `conftest.py`) can remain empty.

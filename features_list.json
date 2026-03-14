@@ -1,5 +1,5 @@
 {
-  "current_feature": "F05",
+  "current_feature": "F06",
   "all_features": [
     {
       "id": "F01",
@@ -58,8 +58,8 @@
       "id": "F06",
       "name": "Graph Construction & Output",
       "description": "Implement graph.py to build NetworkX directed multigraph from triples, attach provenance metadata to edges, and serialize to node-link JSON format. Testable outcome: Given triples, produce valid NetworkX-compatible JSON.",
-      "status": "NOT_STARTED",
-      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "status": "IN_PROGRESS",
+      "last_updated_at": "2026-03-14T20:30:06+00:00",
       "dependencies": [
         "F05"
       ],
