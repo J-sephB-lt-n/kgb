@@ -149,3 +149,17 @@ The default should be set to --concurrency 1.
 **`write_graph` uses `pathlib.Path` internally**: Accept `str | Path` and convert with `Path(output_path)` before opening, per AGENTS.md cross-platform path requirements.
 
 **`tests/test_graph.py` is the new test file** for F06 (currently an empty stub). All existing 148 tests (F01–F05) are unaffected. Pre-existing empty stubs (`test_chunking.py`, `conftest.py`) can remain empty.
+
+## F06 — Tests (test-writer notes)
+
+**`tests/test_graph.py` has been populated** with 34 tests across 6 groups. All tests fail with `ImportError` (collection error) until the Code agent implements `build_graph` and `write_graph` in `src/kgb/output/graph.py`. Pre-existing 148 tests all pass when `test_graph.py` is excluded.
+
+**Nested provenance (Interpretation B)**: Tests assert that each edge carries a `"provenance"` key whose value is a nested `dict` with exactly `"source_file"`, `"chunk_start"`, and `"chunk_end"`. Tests also assert that these three fields do NOT appear as flat edge attributes. The Code agent must store provenance as a nested dict to match the PRD FR-7 spec and pass the tests.
+
+**`tmp_path` fixture type**: Tests that write files use pytest's `tmp_path: Path` fixture (stdlib `pathlib.Path`). No custom fixtures are needed.
+
+**`graph.edges(data=True, keys=True)`**: For `MultiDiGraph`, iterating edges with `keys=True` yields `(u, v, key, attrs)` 4-tuples. The Code agent should be aware of this when reviewing edge iteration in tests.
+
+**No flat provenance on edges**: `test_build_graph_edge_provenance_not_flat_on_edge` explicitly asserts that `source_file`, `chunk_start`, and `chunk_end` are NOT flat keys on the edge attribute dict — they must be inside the nested `provenance` sub-dict.
+
+**`node_link_graph` round-trip**: The round-trip tests call `nx.node_link_graph(data)` with the dict returned by `json.loads`. If the Code agent uses `nx.node_link_data(G)` with default args on NetworkX ≥ 3.6, `"source"` and `"target"` should appear in links automatically. If not, explicit kwargs are needed.
