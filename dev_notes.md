@@ -57,3 +57,13 @@ The default should be set to --concurrency 1.
 ## F02 — Review notes
 
 **`NewType` caller pattern**: `EntityName`, `RelationshipLabel`, and `FilePath` are `NewType(str)` aliases defined in `models.py`. When constructing domain models, callers must pass `EntityName("Alice")`, `FilePath("doc.txt")`, etc. — not bare string literals — to satisfy `uv run ty check`. At runtime Pydantic coerces plain strings successfully, but `ty` reports `invalid-argument-type` for bare strings. The test files currently pass plain strings (producing 19 diagnostics in `tests/test_models.py`), which is a known limitation not fixed here because the tests work correctly at runtime. Future agents writing application code (F03–F07) should use the explicit `NewType` constructors when building model instances so that `uv run ty check src/kgb/` stays clean.
+
+## F03 — Document Ingestion & Chunking
+
+**`chunk_text` signature and `source_file` convention**: `chunk_text` accepts `source_file: FilePath` (not `str` or `Path`). Callers (F07 CLI pipeline wiring) must convert the path string with `FilePath(str(path))` before passing it. This keeps `ty` clean and is consistent with F02's NewType pattern.
+
+**Critical chunk offset invariant**: For every `Chunk` returned by `chunk_text`, the expression `original_text[chunk.char_start:chunk.char_end] == chunk.text` must hold. Downstream extraction (F04) relies on this to attach accurate provenance to triples. Tests in Group 7 of the test plan verify this invariant.
+
+**Boundary search window**: The smart boundary detection looks backwards from the tentative `end` position by at most `min(chunk_overlap, 200)` characters when searching for a paragraph/sentence/whitespace break. The fall-back is a hard character cut. This window size avoids excessively short chunks while still preferring clean boundaries.
+
+**`read_file` extension check is case-insensitive**: `.TXT` and `.MD` (upper-case) are accepted in addition to `.txt` and `.md`. This avoids surprises on case-preserving filesystems.

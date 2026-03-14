@@ -1,5 +1,5 @@
 {
-  "current_feature": "F02",
+  "current_feature": "F03",
   "all_features": [
     {
       "id": "F01",
@@ -25,8 +25,8 @@
       "id": "F03",
       "name": "Document Ingestion & Chunking",
       "description": "Implement reader.py to read .txt and .md files as UTF-8. Implement chunking.py with rolling-window chunking (configurable size/overlap) and smart boundary detection. Testable outcome: Given a text file, produce a list of overlapping chunks.",
-      "status": "NOT_STARTED",
-      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "status": "IN_PROGRESS",
+      "last_updated_at": "2026-03-14T19:23:00+00:00",
       "dependencies": [
         "F02"
       ],
