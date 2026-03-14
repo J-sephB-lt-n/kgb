@@ -169,3 +169,39 @@ The default should be set to --concurrency 1.
 **`"edges"` vs `"links"` key in NetworkX ≥ 3.6**: `nx.node_link_data(G)` defaults to `edges='edges'`, producing a JSON key of `"edges"` for the link list. However, the tests (and PRD FR-7 schema) expect a `"links"` key. Simultaneously, `nx.node_link_graph(data)` defaults to `edges='edges'` and will raise `KeyError` if only `"links"` is present. The solution implemented in `write_graph` is to call `nx.node_link_data(G)` (which produces `"edges"`) and then add `data["links"] = data["edges"]` before serializing — so the JSON contains both keys. `node_link_graph(data)` reads `"edges"` (round-trip works), and D3.js / test assertions read `"links"` (schema tests pass). F07 should be aware of this dual-key format if it post-processes the output file.
 
 **Nested provenance on edges**: The implementation stores provenance as a nested dict `{"source_file": ..., "chunk_start": ..., "chunk_end": ...}` under the `"provenance"` key on each edge. This matches the PRD FR-7 spec exactly. `node_link_data` serializes nested dicts verbatim, and `node_link_graph` reconstructs them correctly on round-trip.
+
+## F07 — CLI Interface & User Experience
+
+**`pipeline.py` as the testable core**: All async pipeline logic lives in `src/kgb/pipeline.py` (the `run_pipeline()` function). `cli.py` stays thin — it validates env vars, builds the `AsyncOpenAI` client, and calls `asyncio.run(run_pipeline(...))`. This separation makes it possible to test the pipeline directly with injected mocks without going through Click's `CliRunner`.
+
+**`confirm` and `progress` keyword arguments**: `run_pipeline()` accepts `confirm: bool = True` and `progress: bool = True`. Tests pass `confirm=False` to skip the y/n prompt, and `progress=False` to suppress Rich output. Production invocations from `cli.py` pass both as `True`.
+
+**`asyncio.run()` from Click callback**: Click command callbacks are synchronous. The correct way to call async pipeline code from inside a Click command is `asyncio.run(run_pipeline(...))`. Do not use `asyncio.get_event_loop().run_until_complete()` — that is deprecated.
+
+**Chunk ordering for provenance tracing**: Chunks should be built in `(file_index, chunk_index_within_file)` order and `asyncio.gather()` should be called in the same order. This makes the ordering deterministic and makes it easy to correlate gather results back to provenance.
+
+**`logging.basicConfig(force=True)`**: The `--verbose` flag sets the root logger level. Use `force=True` in `logging.basicConfig()` to ensure the call takes effect even if `basicConfig` was already called (e.g. by pytest or a previous test). Without `force=True`, the second invocation is a no-op and the level will not change.
+
+**Summary line format**: The final summary printed to stdout should follow this format (right-aligned numbers):
+```
+Extraction complete.
+  Nodes:              <N>
+  Edges:              <N>
+  Triples extracted:  <N>
+  Duplicates removed: <N>
+```
+Tests checking summary output should use substring matching (`"Nodes:" in output`) rather than asserting exact formatting.
+
+## F07 — Tests (test-writer notes)
+
+**`tests/test_pipeline.py` is the new test file** for F07. It imports `run_pipeline` from `kgb.pipeline`. This module does not yet exist — all tests will fail with `ImportError` until the Code agent creates it.
+
+**`async def test_*` functions**: All tests in `test_pipeline.py` should be `async def`. With `asyncio_mode = "auto"` in `pyproject.toml`, they are collected automatically without `@pytest.mark.asyncio`.
+
+**Mock pattern for `AsyncOpenAI`**: Create a `MagicMock()` with `spec=openai.AsyncOpenAI` and replace `client.beta.chat.completions.parse` with an `AsyncMock` that returns a pre-built mock response. The response mock's `.choices[0].message.parsed` should be an `LLMExtractionResult` instance. This is the same helper pattern established in `test_extraction.py`.
+
+**Confirmation prompt test (Group 7)**: Use `CliRunner(mix_stderr=False)` with `input="n\n"` to inject 'n' at the y/n prompt. The `CliRunner` must be invoked with a real temp file as `--input` so that argument parsing succeeds before the prompt appears.
+
+**`confirm=False` for most tests**: Passing `confirm=False` to `run_pipeline()` skips `click.confirm()` entirely. This prevents the test from hanging waiting for stdin. Only Group 7 (abort path) needs to test the prompt.
+
+**Checking the output graph**: After calling `run_pipeline()`, read the output JSON with `json.loads(output_path.read_text())` and assert on the `"nodes"` and `"links"` lists. Do not use `nx.node_link_graph()` in `test_pipeline.py` — that would be over-coupling the integration test to NetworkX internals (F06 already covers round-trip).
