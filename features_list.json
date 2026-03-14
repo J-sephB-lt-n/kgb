@@ -69,8 +69,8 @@
       "id": "F07",
       "name": "CLI Interface & User Experience",
       "description": "Implement cli.py with 'kgb extract' command and all arguments. Add cost estimation (chunk count) and user confirmation prompt (y/n). Add Rich progress bar with contextual text (chunk X/Y in document A/B). Add summary output (nodes, edges, duplicates removed). Wire together the entire pipeline (ingestion → extraction → postprocessing → output). Testable outcome: Full end-to-end extraction works from command line.",
-      "status": "PENDING_REVIEW",
-      "last_updated_at": "2026-03-14T21:14:51+00:00",
+      "status": "COMPLETE",
+      "last_updated_at": "2026-03-14T21:18:42+00:00",
       "dependencies": [
         "F06"
       ],
