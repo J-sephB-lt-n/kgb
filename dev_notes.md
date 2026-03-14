@@ -163,3 +163,9 @@ The default should be set to --concurrency 1.
 **No flat provenance on edges**: `test_build_graph_edge_provenance_not_flat_on_edge` explicitly asserts that `source_file`, `chunk_start`, and `chunk_end` are NOT flat keys on the edge attribute dict — they must be inside the nested `provenance` sub-dict.
 
 **`node_link_graph` round-trip**: The round-trip tests call `nx.node_link_graph(data)` with the dict returned by `json.loads`. If the Code agent uses `nx.node_link_data(G)` with default args on NetworkX ≥ 3.6, `"source"` and `"target"` should appear in links automatically. If not, explicit kwargs are needed.
+
+## F06 — Implementation notes
+
+**`"edges"` vs `"links"` key in NetworkX ≥ 3.6**: `nx.node_link_data(G)` defaults to `edges='edges'`, producing a JSON key of `"edges"` for the link list. However, the tests (and PRD FR-7 schema) expect a `"links"` key. Simultaneously, `nx.node_link_graph(data)` defaults to `edges='edges'` and will raise `KeyError` if only `"links"` is present. The solution implemented in `write_graph` is to call `nx.node_link_data(G)` (which produces `"edges"`) and then add `data["links"] = data["edges"]` before serializing — so the JSON contains both keys. `node_link_graph(data)` reads `"edges"` (round-trip works), and D3.js / test assertions read `"links"` (schema tests pass). F07 should be aware of this dual-key format if it post-processes the output file.
+
+**Nested provenance on edges**: The implementation stores provenance as a nested dict `{"source_file": ..., "chunk_start": ..., "chunk_end": ...}` under the `"provenance"` key on each edge. This matches the PRD FR-7 spec exactly. `node_link_data` serializes nested dicts verbatim, and `node_link_graph` reconstructs them correctly on round-trip.
