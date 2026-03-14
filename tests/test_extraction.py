@@ -10,10 +10,8 @@ The ``openai.AsyncOpenAI`` client is mocked in every test — no real LLM calls
 are made.  All tests complete in under 1 second.
 """
 
-from __future__ import annotations
-
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
