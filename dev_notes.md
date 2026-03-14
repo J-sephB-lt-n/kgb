@@ -29,3 +29,15 @@ The default should be set to --concurrency 1.
 **Env-var tests use `patch.dict("os.environ", ..., clear=True)`**: This wipes the entire environment inside the test scope so outcomes are independent of the developer's real env vars. The Code agent's `extract` command must read `OPENAI_API_KEY` and `OPENAI_BASE_URL` from `os.environ` at invocation time (not at module import time) for these patches to take effect correctly.
 
 **`--concurrency` default discrepancy**: `dev_notes.md` has a note saying the default should be 1, but the plan specifies 5 and the README usage example shows 5. The test in `test_cli.py` currently validates against the plan value (5). If the Code agent changes this to 1, the test `test_extract_explicit_defaults_do_not_cause_parse_error` will still pass (it just passes `--concurrency 5` explicitly), but the intent of "default is 5" tests only check that no parse error occurs — they do not assert the numeric default value. The Code agent should clarify this discrepancy and update tests if needed.
+
+## F02 — Core Domain Models
+
+**Single `models.py` for all domain types**: All domain models (`Chunk`, `Triple`, `Provenance`, `Entity`) live in `src/kgb/models.py`. This avoids circular imports since multiple subpackages (`extraction`, `postprocessing`, `output`) all need these types.
+
+**`Triple.object_entity` field name**: The field for the object of a triple is named `object_entity` (not `object`) because `object` is a Python builtin. A Pydantic `Field(alias="object")` may be used to produce `"object"` as the serialised JSON key if desired — this is left to the Code agent's discretion.
+
+**`entity_type` is `str | None`**: Entity types are unconstrained plain strings (or `None`), matching whatever the user passed via `--entities`. There is no runtime-constructed enum in the domain layer.
+
+**`NewType` aliases used**: `EntityName = NewType("EntityName", str)` and `RelationshipLabel = NewType("RelationshipLabel", str)` should be defined and used consistently. These make complex type annotations self-documenting per AGENTS.md guidelines.
+
+**`frozen=True` on all models**: All domain models use `model_config = ConfigDict(frozen=True)`. This prevents accidental mutation and makes them safe for use as dict keys post-normalization. If this causes downstream friction (e.g. in postprocessing where mutations might be easier), the Code agent may relax it on specific models but must document the rationale.
