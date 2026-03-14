@@ -14,6 +14,12 @@
 
 The default should be set to --concurrency 1.
 
+## F01 — Review notes
+
+**Type annotation error in tests**: `tests/test_cli.py` annotates the `tmp_path` pytest fixture as `"pytest.TempPathFactory"` in four test functions (lines 160, 189, 215, 241). The correct type is `pathlib.Path`. This causes 8 diagnostics from `uv run ty check`. Tests pass at runtime. Since existing tests cannot be modified, this is a known low-severity issue. The F08 agent (Testing & Documentation) should address this if it rewrites or extends those tests.
+
+**`--verbose` flag forward reference in README**: `README.md` line 86 mentions "DEBUG via `--verbose` flag" in the architecture description. This flag is not yet implemented in the scaffold. The F07 agent (CLI Interface & UX) must implement this flag and verify the README remains accurate after wiring the full pipeline.
+
 ## F01 — Tests (test-writer notes)
 
 **`tests/test_cli.py` is the new test file** for F01. It uses `click.testing.CliRunner` (in-process, no subprocess). The package (`kgb`) must be installed in editable mode before tests can be collected — run `uv pip install -e .` if you see `ModuleNotFoundError: No module named 'kgb'`.
