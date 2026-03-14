@@ -11,8 +11,6 @@ All tests complete in under 1 second (no I/O, no network calls).
 
 import unicodedata
 
-import pytest
-
 from kgb.postprocessing.normalization import normalize_text, normalize_triple, normalize_triples
 from kgb.models import Entity, EntityName, FilePath, Provenance, RelationshipLabel, Triple
 
