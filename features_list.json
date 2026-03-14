@@ -36,8 +36,8 @@
       "id": "F04",
       "name": "LLM Triple Extraction",
       "description": "Implement schemas.py with Pydantic models for LLM structured output. Create prompts.py with prompt templates incorporating entity/relationship constraints. Build extractor.py with async LLM client using chat.completions.parse(), temperature=0. Testable outcome: Given a chunk, return a list of extracted triples (with mocked LLM).",
-      "status": "IN_PROGRESS",
-      "last_updated_at": "2026-03-14T19:43:04+00:00",
+      "status": "PENDING_REVIEW",
+      "last_updated_at": "2026-03-14T19:54:28+00:00",
       "dependencies": [
         "F03"
       ],
