@@ -102,7 +102,8 @@ def _snap_to_boundary(text: str, end: int, window: int) -> int:
     Priority order:
     1. Paragraph boundary (``\\n\\n``) — snaps *end* to just after the ``\\n\\n``.
     2. Sentence boundary (``'. '``, ``'! '``, ``'? '``) — snaps to just after the
-       terminator + space.
+       terminator (``'.'``, ``'!'``, ``'?'``); the trailing space becomes the first
+       character of the next chunk.
     3. Any whitespace character — snaps to just after the whitespace.
     4. Hard cut at *end* (fallback — no boundary found within *window*).
 
