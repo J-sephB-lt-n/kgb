@@ -1,5 +1,5 @@
 {
-  "current_feature": "F03",
+  "current_feature": "F04",
   "all_features": [
     {
       "id": "F01",
@@ -36,8 +36,8 @@
       "id": "F04",
       "name": "LLM Triple Extraction",
       "description": "Implement schemas.py with Pydantic models for LLM structured output. Create prompts.py with prompt templates incorporating entity/relationship constraints. Build extractor.py with async LLM client using chat.completions.parse(), temperature=0. Testable outcome: Given a chunk, return a list of extracted triples (with mocked LLM).",
-      "status": "NOT_STARTED",
-      "last_updated_at": "2026-03-13T20:38:44+00:00",
+      "status": "IN_PROGRESS",
+      "last_updated_at": "2026-03-14T19:43:04+00:00",
       "dependencies": [
         "F03"
       ],

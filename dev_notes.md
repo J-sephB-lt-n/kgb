@@ -81,3 +81,17 @@ The default should be set to --concurrency 1.
 **Smart boundary test tolerance**: The paragraph-boundary and sentence-boundary tests (`test_chunk_text_prefers_paragraph_boundary`, `test_chunk_text_prefers_sentence_boundary`) are intentionally lenient — they check that chunks end near a boundary, not at an exact offset. The critical correctness guarantee is the offset invariant (Group 7), not the exact boundary snapping position. The Code agent should not over-engineer boundary detection to pass the boundary tests at the expense of the offset invariant.
 
 **`tests/test_chunking.py` is empty**: The plan created `test_ingestion.py` as the single test file for F03. The empty `test_chunking.py` stub was pre-scaffolded and can be left empty — it does not need to be filled. The Code agent should not worry about it.
+
+## F04 — LLM Triple Extraction
+
+**Separation of LLM output schema from domain models**: `schemas.py` defines `LLMEntity`, `LLMTriple`, and `LLMExtractionResult` — these are _only_ for structured LLM output parsing. The extractor maps these to domain `Triple` objects from `models.py`. Do not conflate the two.
+
+**`client.beta.chat.completions.parse()` is the correct API**: The `openai>=2.28.0` library exposes structured output via `client.beta.chat.completions.parse(response_format=LLMExtractionResult, ...)`. The non-beta `create()` does not accept a Pydantic model as `response_format`. Tests must mock `client.beta.chat.completions.parse` (an `AsyncMock`), and the mock return value's `.choices[0].message.parsed` attribute must be set to an `LLMExtractionResult` instance.
+
+**`extract_triples` accepts an injected client**: The extractor function takes `client: openai.AsyncOpenAI` as a parameter rather than constructing one internally. This makes the function testable without environment variables and avoids multiple client instantiations. The F07 wiring agent creates a single `AsyncOpenAI` client from env vars and passes it through.
+
+**Semaphore is owned by the caller**: `extract_triples` takes `semaphore: asyncio.Semaphore` as a parameter. The F07 wiring agent creates the semaphore from `--concurrency` and passes it to each call. The extractor acquires it via `async with semaphore:` around the API call.
+
+**Fail-fast on LLM errors**: Per AGENTS.md and PRD NFR-2, any `openai.APIError` or other exception from the API call must propagate uncaught. Do not add try/except around the API call in `extractor.py`.
+
+**Empty/None entity_types and relationship_types**: Both `None` and `[]`/`()` mean "unconstrained" in `build_extraction_prompt`. The prompt omits the constraint clause when either is falsy. F07 may pass the raw click tuple `()` or convert to `None` — both are handled.
