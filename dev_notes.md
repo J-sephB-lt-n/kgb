@@ -121,3 +121,15 @@ The default should be set to --concurrency 1.
 **Concurrency test uses `asyncio.gather`**: `test_extract_triples_semaphore_is_acquired` launches two concurrent `extract_triples` calls via `asyncio.gather` with a `Semaphore(1)` and tracks the maximum number of simultaneous API calls. If the Code agent wraps the API call with `async with semaphore:`, this count will be 1. If the semaphore is not used or is acquired/released incorrectly, the count will be 2 and the test will fail.
 
 **`openai.APIError` constructor**: `openai.APIError` requires `message`, `request`, and `body` arguments. Group 8 tests pass a `MagicMock()` for `request` and `None` for `body` — this is sufficient to instantiate the error for testing purposes.
+
+## F05 — Tests (test-writer notes)
+
+**`tests/test_normalization.py` and `tests/test_deduplication.py` are the new test files** for F05. They import from `kgb.postprocessing.normalization` and `kgb.postprocessing.deduplication` respectively. Both modules are currently empty stubs — all tests will fail with `ImportError` until the Code agent implements them. Pre-existing 103 tests (F01/F02/F03/F04) are unaffected.
+
+**NewType constructors used in test helpers**: All test helpers use `EntityName(...)`, `RelationshipLabel(...)`, and `FilePath(...)` constructors when building domain model instances. This keeps `uv run ty check src/kgb/` clean and is consistent with the F02 review note.
+
+**Deduplication tests use pre-normalized input**: The `_make_triple` helper in `test_deduplication.py` defaults to lowercase names (e.g. `"alice"`, `"bob"`) to reflect that `deduplicate_triples` expects pre-normalized input. Integration tests in Group 7 deliberately use un-normalized (mixed-case/padded) raw triples and call `normalize_triples` before `deduplicate_triples` to verify the full pipeline contract.
+
+**`normalize_text("")` must return `""` without raising**: The empty-string test (`test_normalize_text_empty_string_returns_empty_string`) verifies no crash occurs. The Code agent should guard against downstream `ValidationError` from empty entity names at the `normalize_triple` level (i.e., if normalization would produce an empty name, Pydantic validation will raise — this is intentional fail-fast behaviour documented in the plan).
+
+**Unicode NFC test uses known fixture values**: The NFC test verifies that `"\u00e9"` (pre-composed é) and `"e\u0301"` (e + combining accent, two codepoints) normalize to the same string. The test asserts `unicodedata.is_normalized("NFC", decomposed)` is False to ensure the fixture exercises the NFC path (not a trivially no-op case).
