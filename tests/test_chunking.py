@@ -18,10 +18,6 @@ All tests complete in well under 1 second; no network calls, no disk I/O
 strings and the ``FilePath`` NewType).
 """
 
-import pathlib
-
-import pytest
-
 from kgb.ingestion.chunking import chunk_text, _snap_to_boundary
 from kgb.models import FilePath
 
