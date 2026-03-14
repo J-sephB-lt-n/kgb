@@ -53,3 +53,7 @@ The default should be set to --concurrency 1.
 **Immutability tests use `(ValidationError, TypeError)`**: Pydantic v2 frozen models raise `ValidationError` on field assignment in some contexts and `TypeError` in others depending on how the assignment is attempted. Both are acceptable — the test catches either.
 
 **`object_entity` vs. `"object"` alias in serialisation test**: `test_triple_model_dump_returns_expected_dict_structure` accepts either `"object_entity"` or `"object"` as the dict key, since the plan leaves the JSON alias decision to the Code agent. If the Code agent adds `Field(alias="object")` with `model_config = ConfigDict(populate_by_name=True)`, `model_dump()` without `by_alias=True` will still use `"object_entity"`. The test accommodates both.
+
+## F02 — Review notes
+
+**`NewType` caller pattern**: `EntityName`, `RelationshipLabel`, and `FilePath` are `NewType(str)` aliases defined in `models.py`. When constructing domain models, callers must pass `EntityName("Alice")`, `FilePath("doc.txt")`, etc. — not bare string literals — to satisfy `uv run ty check`. At runtime Pydantic coerces plain strings successfully, but `ty` reports `invalid-argument-type` for bare strings. The test files currently pass plain strings (producing 19 diagnostics in `tests/test_models.py`), which is a known limitation not fixed here because the tests work correctly at runtime. Future agents writing application code (F03–F07) should use the explicit `NewType` constructors when building model instances so that `uv run ty check src/kgb/` stays clean.

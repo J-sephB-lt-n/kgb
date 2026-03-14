@@ -1,8 +1,7 @@
 """Unit tests for the KGB core domain models (F02 — Core Domain Models).
 
 Tests exercise the expected behaviours of Provenance, Entity, Triple, and Chunk
-Pydantic models. All tests are in the red phase — they describe behaviour that
-has not yet been implemented by the Code agent.
+Pydantic models.
 
 All tests complete in under 1 second (no I/O, no network calls).
 """
@@ -189,7 +188,7 @@ def test_provenance_is_immutable() -> None:
     """Attempting to mutate a field on a frozen Provenance raises an error."""
     prov = _make_provenance()
     with pytest.raises((ValidationError, TypeError)):
-        prov.chunk_start = 999  # type: ignore[misc]
+        prov.chunk_start = 999
 
 
 def test_entity_is_immutable() -> None:
@@ -210,7 +209,7 @@ def test_chunk_is_immutable() -> None:
     """Attempting to mutate a field on a frozen Chunk raises an error."""
     chunk = Chunk(text="Hello world", source_file="doc.txt", char_start=0, char_end=11)
     with pytest.raises((ValidationError, TypeError)):
-        chunk.text = "Modified"  # type: ignore[misc]
+        chunk.text = "Modified"
 
 
 # ---------------------------------------------------------------------------
