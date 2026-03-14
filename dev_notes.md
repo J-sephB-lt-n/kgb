@@ -205,3 +205,19 @@ Tests checking summary output should use substring matching (`"Nodes:" in output
 **`confirm=False` for most tests**: Passing `confirm=False` to `run_pipeline()` skips `click.confirm()` entirely. This prevents the test from hanging waiting for stdin. Only Group 7 (abort path) needs to test the prompt.
 
 **Checking the output graph**: After calling `run_pipeline()`, read the output JSON with `json.loads(output_path.read_text())` and assert on the `"nodes"` and `"links"` lists. Do not use `nx.node_link_graph()` in `test_pipeline.py` — that would be over-coupling the integration test to NetworkX internals (F06 already covers round-trip).
+
+## F07 — Tests (test-writer notes)
+
+**`tests/test_pipeline.py` has been populated** with 19 tests across 9 groups. All tests fail with `ModuleNotFoundError: No module named 'kgb.pipeline'` until the Code agent creates `src/kgb/pipeline.py`. Pre-existing 183 tests (F01–F06) all pass when `test_pipeline.py` is excluded.
+
+**`_make_multi_result_client` helper**: Groups 3 and (optionally) others use `_make_multi_result_client(results)`, which sets `AsyncMock(side_effect=responses)` so successive calls to `client.beta.chat.completions.parse` return one response per call in order. The Code agent's `asyncio.gather` call must issue API calls in deterministic order (file-then-chunk-index) for multi-file tests to match expected provenance.
+
+**Group 2 (constraint forwarding) uses a capturing wrapper**: Rather than inspecting mock call args directly, the test wraps `client.beta.chat.completions.parse` with an async function that records `**kwargs` into a list before delegating to the original `AsyncMock`. The Code agent must call `client.beta.chat.completions.parse(messages=..., ...)` with `messages` as a keyword argument for the capture to work.
+
+**Group 4 (deduplication) uses `chunk_size=100, chunk_overlap=50`** with a ~500-char text: this reliably produces multiple overlapping chunks. The mock returns the same triple (`"alice"/"works-at"/"acme corp"` — already lowercase) from every chunk. After normalization+deduplication the graph must have exactly 1 edge. If the Code agent uses a different default chunk_size or the chunking algorithm changes significantly, this test may need the text length adjusted.
+
+**Group 7 uses two tests**: `test_cli_extract_aborts_when_user_declines_confirmation` patches `kgb.cli.run_pipeline` to raise `click.Abort` (simulates abort path quickly). `test_cli_extract_aborts_when_confirmation_prompt_receives_n` patches `openai.AsyncOpenAI` and uses `input="n\n"` with `CliRunner` to exercise the full real confirmation path. The Code agent must import `run_pipeline` in `cli.py` as `from kgb.pipeline import run_pipeline` (or similar) for the `patch("kgb.cli.run_pipeline", ...)` to work correctly.
+
+**Group 9 (--verbose) captures logging level via side_effect**: The test patches `kgb.cli.run_pipeline` with an async side-effect function that records `logging.getLogger().level` at call time, then checks it equals `logging.DEBUG`. The Code agent must call `logging.basicConfig(level=logging.DEBUG, force=True)` (or equivalent) *before* calling `asyncio.run(run_pipeline(...))` in the `extract` handler for the level to be set when `run_pipeline` is entered. The test resets the root logger level to `WARNING` at the end to avoid bleeding into subsequent tests.
+
+**`README.md` updated**: `test_pipeline.py` added to the codebase layout in `tests/`.

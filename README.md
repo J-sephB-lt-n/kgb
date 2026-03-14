@@ -76,7 +76,8 @@ kgb/
     ├── test_normalization.py     # Unit tests for text normalization
     ├── test_deduplication.py     # Unit tests for deduplication
     ├── test_extraction.py        # Integration tests with mocked LLM responses
-    └── test_graph.py             # Unit tests for NetworkX graph construction
+    ├── test_graph.py             # Unit tests for NetworkX graph construction
+    └── test_pipeline.py          # Integration tests for run_pipeline() (F07)
 ```
 
 ## Architecture
