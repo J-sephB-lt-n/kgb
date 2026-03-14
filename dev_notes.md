@@ -95,3 +95,17 @@ The default should be set to --concurrency 1.
 **Fail-fast on LLM errors**: Per AGENTS.md and PRD NFR-2, any `openai.APIError` or other exception from the API call must propagate uncaught. Do not add try/except around the API call in `extractor.py`.
 
 **Empty/None entity_types and relationship_types**: Both `None` and `[]`/`()` mean "unconstrained" in `build_extraction_prompt`. The prompt omits the constraint clause when either is falsy. F07 may pass the raw click tuple `()` or convert to `None` — both are handled.
+
+## F04 — Tests (test-writer notes)
+
+**`tests/test_extraction.py` is the new test file** for F04. It imports `build_extraction_prompt` from `kgb.extraction.prompts`, `LLMEntity`/`LLMTriple`/`LLMExtractionResult` from `kgb.extraction.schemas`, and `extract_triples` from `kgb.extraction.extractor`. All of these modules are currently empty stubs — all tests will fail with `ImportError` until the Code agent implements them.
+
+**`pytest-asyncio` auto mode**: `asyncio_mode = "auto"` has been added to `[tool.pytest.ini_options]` in `pyproject.toml`. All `async def test_*` functions in `test_extraction.py` are therefore automatically treated as asyncio tests — no `@pytest.mark.asyncio` decorator is required on individual tests.
+
+**Mock pattern for `client.beta.chat.completions.parse`**: The helper `_make_mock_client(result)` in `test_extraction.py` constructs a `MagicMock` where `client.beta.chat.completions.parse` is an `AsyncMock` returning a mock response whose `.choices[0].message.parsed` is the provided `LLMExtractionResult`. The Code agent's implementation must access the parsed result via `response.choices[0].message.parsed`.
+
+**`LLMTriple.object` field name**: The `LLMTriple` schema model uses `object` (not `object_entity`) as the field name, matching the LLM output convention (see plan section 2). The domain `Triple` uses `object_entity` to avoid shadowing the Python builtin. The extractor must map `llm_triple.object` → `Triple(object_entity=...)`.
+
+**Concurrency test uses `asyncio.gather`**: `test_extract_triples_semaphore_is_acquired` launches two concurrent `extract_triples` calls via `asyncio.gather` with a `Semaphore(1)` and tracks the maximum number of simultaneous API calls. If the Code agent wraps the API call with `async with semaphore:`, this count will be 1. If the semaphore is not used or is acquired/released incorrectly, the count will be 2 and the test will fail.
+
+**`openai.APIError` constructor**: `openai.APIError` requires `message`, `request`, and `body` arguments. Group 8 tests pass a `MagicMock()` for `request` and `None` for `body` — this is sufficient to instantiate the error for testing purposes.

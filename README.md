@@ -30,6 +30,14 @@ kgb extract \
   --concurrency 5
 ```
 
+### Running Tests
+```bash
+uv run pytest tests/
+```
+
+The test suite uses `pytest-asyncio` in `auto` mode (configured in `pyproject.toml`).
+No environment variables are required to run the tests — all LLM calls are mocked.
+
 ## Codebase Layout
 
 ```
