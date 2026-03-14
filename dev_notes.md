@@ -222,6 +222,16 @@ Tests checking summary output should use substring matching (`"Nodes:" in output
 
 **`README.md` updated**: `test_pipeline.py` added to the codebase layout in `tests/`.
 
+## F07 — Test-writer notes (retry 2)
+
+**No new tests required**: plan-2 is a targeted fix to `pipeline.py` adding contextual
+progress text (`"chunk X/Y in document A/B"`) via `rich_progress.update()` inside
+`_extract_with_progress`. All 202 existing tests pass `progress=False`, which bypasses
+the Rich code path entirely. There is no practical way to unit-test the progress bar
+description string without instantiating a real Rich terminal, which is outside the
+project's test scope. The Code agent should verify `uv run pytest tests/` (202 pass)
+and `uv run ty check src/kgb/` (clean) after making the change described in plan-2.md.
+
 ## F07 — Implementation notes
 
 **Click `mix_stderr` compatibility**: The test file (`test_pipeline.py`) uses `CliRunner(mix_stderr=False)`, which is available in Click 8.0–8.1.x but was removed in Click 8.2+. The `pyproject.toml` originally specified `click>=8.3.1` (which lacks `mix_stderr`). The constraint was updated to `click>=8.1.0,<8.2` to restore compatibility. Click 8.1.x is a stable, well-supported series; no functionality was lost. Future agents should be aware of this pin if upgrading Click.
