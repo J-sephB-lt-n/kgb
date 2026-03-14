@@ -241,3 +241,17 @@ and `uv run ty check src/kgb/` (clean) after making the change described in plan
 **`contextlib.nullcontext()` for no-op progress**: When `progress=False`, a `contextlib.nullcontext()` is used as a drop-in replacement for the Rich `Progress` context manager. This avoids an `if progress:` branch inside the async extraction code and keeps the coroutine-building loop uniform.
 
 **Entity/relationship type passing**: Click tuples (`tuple[str, ...]`) are converted to `list[str] | None` before being passed to `extract_triples`. An empty tuple is converted to `None` to signal "unconstrained" to `build_extraction_prompt`, consistent with the F04 notes.
+
+## F08 — Testing & Documentation
+
+**Prior agents already wrote comprehensive tests for normalization, deduplication, graph construction, and the pipeline integration**: `test_normalization.py` (19 tests), `test_deduplication.py` (16 tests), `test_graph.py` (34 tests), `test_extraction.py` (33 tests), `test_pipeline.py` (19 tests), and `test_ingestion.py` (31 tests). All 202 tests pass. `uv run ty check src/kgb/` is clean.
+
+**`test_chunking.py` is the only empty test file**: It was pre-scaffolded as an empty stub. The plan for F08 populates it with focused unit tests for `chunk_text` and the private `_snap_to_boundary` helper (Groups A–D in plan-1.md). These tests are additive — they do not duplicate the 23 chunking tests already in `test_ingestion.py`.
+
+**Testing `_snap_to_boundary` directly is intentional**: The boundary-snap algorithm has 4 priority levels (paragraph → sentence → whitespace → hard cut) and is non-trivial. Direct unit tests provide much clearer failure feedback than inferring boundary behaviour through `chunk_text` output. Import it as `from kgb.ingestion.chunking import _snap_to_boundary`.
+
+**README `--verbose` flag gap**: The CLI usage block in `README.md` does not include `--verbose` / `-v`, even though it was implemented in F07. The F08 Code agent must add it to the usage example. No other README changes are required (pipeline.py and test_pipeline.py are already listed in the codebase layout from the F07 commit).
+
+**Known pre-existing type annotation issues (do not fix)**:
+- `tests/test_cli.py` annotates `tmp_path` as `"pytest.TempPathFactory"` (should be `pathlib.Path`) — 8 `ty` diagnostics. Cannot modify per AGENTS.md.
+- `src/kgb/pipeline.py` line 158–159: `task_id` is possibly unbound per LSP, but `ty check` passes clean because the guard `if progress and rich_progress is not None:` at line 137 is equivalent. Not a real bug.
