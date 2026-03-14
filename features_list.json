@@ -80,8 +80,8 @@
       "id": "F08",
       "name": "Testing & Documentation",
       "description": "Write unit tests for chunking, normalization, deduplication, and graph construction. Write integration test with mocked LLM responses. Update README with complete setup/usage instructions. Testable outcome: Test suite passes, README is accurate.",
-      "status": "IN_PROGRESS",
-      "last_updated_at": "2026-03-14T21:21:54+00:00",
+      "status": "PENDING_REVIEW",
+      "last_updated_at": "2026-03-14T21:29:39+00:00",
       "dependencies": [
         "F07"
       ],
