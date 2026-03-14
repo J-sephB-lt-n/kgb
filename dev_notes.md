@@ -255,3 +255,35 @@ and `uv run ty check src/kgb/` (clean) after making the change described in plan
 **Known pre-existing type annotation issues (do not fix)**:
 - `tests/test_cli.py` annotates `tmp_path` as `"pytest.TempPathFactory"` (should be `pathlib.Path`) — 8 `ty` diagnostics. Cannot modify per AGENTS.md.
 - `src/kgb/pipeline.py` line 158–159: `task_id` is possibly unbound per LSP, but `ty check` passes clean because the guard `if progress and rich_progress is not None:` at line 137 is equivalent. Not a real bug.
+
+## F08 — Tests (test-writer notes)
+
+**`tests/test_chunking.py` has been populated** with 19 tests across 4 groups (A–D) as
+specified in plan-1.md. All 19 tests pass immediately (the chunking code was fully
+implemented in F03). Together with the 23 chunking tests already in `test_ingestion.py`,
+this brings focused `chunk_text` + `_snap_to_boundary` coverage to 42 tests with no
+duplication.
+
+**`_snap_to_boundary` direct tests (Group A)**: The 10 Group A tests import the private
+function directly via `from kgb.ingestion.chunking import _snap_to_boundary`. The Code
+agent does not need to do anything special for these tests — the function already exists
+and its behaviour is fully specified in the docstring.
+
+**Boundary-window cap verified (B1)**: `test_chunk_text_large_overlap_boundary_window_capped_at_200`
+asserts the first chunk ends at exactly offset 352 when `chunk_overlap=300` (window capped
+at 200) and a `\n\n` sits 150 chars before the tentative end. If `_MAX_BOUNDARY_SEARCH` is
+ever changed from 200, this test will need adjustment.
+
+**Contiguity assertion (B4)**: `test_chunk_text_zero_overlap_consecutive_chunks_are_contiguous`
+verifies `chunks[i+1].char_start == chunks[i].char_end` for every pair with `chunk_overlap=0`.
+This is only true when boundary-snapping does not occur (text has no whitespace/punctuation
+within the window) — the test uses lowercase alphabet repeated text which has no boundary
+characters, ensuring hard-cut behaviour.
+
+**`_SOURCE` constant**: Tests that don't need a real filesystem path use
+`_SOURCE = FilePath("test_doc.txt")` as a module-level constant to keep test bodies
+concise. The Code agent should not be confused by the absence of `tmp_path` fixtures in
+`test_chunking.py` — `FilePath` is just a `NewType(str)` and no actual file is read.
+
+**README `--verbose` gap fixed**: The `README.md` usage block now shows
+`[--verbose]` as an optional flag, matching the F07 implementation in `cli.py`.

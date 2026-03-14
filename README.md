@@ -27,7 +27,8 @@ kgb extract \
   --model azure.gpt-5-mini \
   --entities person organization technology \
   --relationships works-on depends-on \
-  --concurrency 5
+  --concurrency 5 \
+  [--verbose]
 ```
 
 ### Running Tests
