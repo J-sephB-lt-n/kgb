@@ -96,6 +96,18 @@ The default should be set to --concurrency 1.
 
 **Empty/None entity_types and relationship_types**: Both `None` and `[]`/`()` mean "unconstrained" in `build_extraction_prompt`. The prompt omits the constraint clause when either is falsy. F07 may pass the raw click tuple `()` or convert to `None` — both are handled.
 
+## F05 — Normalization & Deduplication
+
+**Pipeline contract — normalization before deduplication**: The F07 wiring agent must call `normalize_triples()` first, then `deduplicate_triples()`. `deduplicate_triples()` assumes pre-normalized input; calling it on raw triples will silently under-deduplicate (e.g. `"Alice"` and `"alice"` will not be merged).
+
+**Deduplication key**: `(subject.name, predicate, object_entity.name)` — all three fields, post-normalization. Entity types and provenance are NOT part of the key. Two triples with different provenance or different entity_type labels but identical (subject, predicate, object) names are considered duplicates; only the first is kept.
+
+**Entity types are not normalized**: `entity_type` on `Entity` is preserved as-is. Normalization applies only to `name` fields (entity names) and `predicate` (relationship label). This keeps the output consistent with what the user typed in `--entities`.
+
+**`normalize_text()` may raise `ValidationError` if result is empty**: If an LLM returns a triple with a blank entity name, `normalize_triple()` will attempt to construct a `Triple` with an empty `name`, which will fail Pydantic validation. This is intentional fail-fast behaviour — no special handling should be added.
+
+**Duplicate count for F07 summary**: `deduplicate_triples()` returns only a `list[Triple]`. F07 should compute `duplicates_removed = len(normalized) - len(deduplicated)` for the summary output line.
+
 ## F04 — Tests (test-writer notes)
 
 **`tests/test_extraction.py` is the new test file** for F04. It imports `build_extraction_prompt` from `kgb.extraction.prompts`, `LLMEntity`/`LLMTriple`/`LLMExtractionResult` from `kgb.extraction.schemas`, and `extract_triples` from `kgb.extraction.extractor`. All of these modules are currently empty stubs — all tests will fail with `ImportError` until the Code agent implements them.
