@@ -2,12 +2,18 @@
 
 Defines the top-level ``kgb`` Click group and the ``extract`` subcommand,
 including all argument declarations and environment variable validation.
-Pipeline logic is not yet wired (stub only); it will be implemented in F07.
+Pipeline logic lives in :mod:`kgb.pipeline`; this module stays thin and
+delegates to :func:`kgb.pipeline.run_pipeline` via :func:`asyncio.run`.
 """
 
+import asyncio
+import logging
 import os
 
 import click
+import openai
+
+from kgb.pipeline import run_pipeline
 
 
 @click.group()
@@ -73,6 +79,13 @@ def cli() -> None:
     type=int,
     help="Maximum number of concurrent LLM API calls.",
 )
+@click.option(
+    "--verbose",
+    "-v",
+    is_flag=True,
+    default=False,
+    help="Enable verbose (DEBUG) logging.",
+)
 def extract(
     input_files: tuple[str, ...],
     output: str,
@@ -82,6 +95,7 @@ def extract(
     chunk_size: int,
     chunk_overlap: int,
     concurrency: int,
+    verbose: bool,
 ) -> None:
     """Extract knowledge graph triples from one or more text documents.
 
@@ -90,6 +104,11 @@ def extract(
     the results, and writes a NetworkX-compatible JSON knowledge graph to the
     output path.
     """
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        force=True,
+    )
+
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
         raise click.UsageError(
@@ -104,5 +123,20 @@ def extract(
             "Please export OPENAI_BASE_URL before running kgb extract."
         )
 
-    # Pipeline not yet implemented (F07 will wire the full pipeline).
-    click.echo("Pipeline not yet implemented. (Stub — F07 will wire the full pipeline.)")
+    client = openai.AsyncOpenAI(api_key=api_key, base_url=base_url)
+
+    asyncio.run(
+        run_pipeline(
+            input_files=input_files,
+            output=output,
+            model=model,
+            entities=entities,
+            relationships=relationships,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            concurrency=concurrency,
+            client=client,
+            confirm=True,
+            progress=True,
+        )
+    )

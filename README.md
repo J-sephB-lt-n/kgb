@@ -45,6 +45,7 @@ kgb/
 ├── src/kgb/                      # Main package
 │   ├── __init__.py               # Package initialization
 │   ├── cli.py                    # CLI entry point (click-based command interface)
+│   ├── pipeline.py               # Async pipeline orchestration (run_pipeline)
 │   ├── models.py                 # Core Pydantic domain models (Chunk, Triple, Provenance, etc.)
 │   │
 │   ├── ingestion/                # Document input and chunking

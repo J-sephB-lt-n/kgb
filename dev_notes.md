@@ -221,3 +221,13 @@ Tests checking summary output should use substring matching (`"Nodes:" in output
 **Group 9 (--verbose) captures logging level via side_effect**: The test patches `kgb.cli.run_pipeline` with an async side-effect function that records `logging.getLogger().level` at call time, then checks it equals `logging.DEBUG`. The Code agent must call `logging.basicConfig(level=logging.DEBUG, force=True)` (or equivalent) *before* calling `asyncio.run(run_pipeline(...))` in the `extract` handler for the level to be set when `run_pipeline` is entered. The test resets the root logger level to `WARNING` at the end to avoid bleeding into subsequent tests.
 
 **`README.md` updated**: `test_pipeline.py` added to the codebase layout in `tests/`.
+
+## F07 — Implementation notes
+
+**Click `mix_stderr` compatibility**: The test file (`test_pipeline.py`) uses `CliRunner(mix_stderr=False)`, which is available in Click 8.0–8.1.x but was removed in Click 8.2+. The `pyproject.toml` originally specified `click>=8.3.1` (which lacks `mix_stderr`). The constraint was updated to `click>=8.1.0,<8.2` to restore compatibility. Click 8.1.x is a stable, well-supported series; no functionality was lost. Future agents should be aware of this pin if upgrading Click.
+
+**`pipeline.py` structure**: `run_pipeline()` is a single async function that handles all six pipeline stages in sequence. The `confirm=False` and `progress=False` kwargs allow tests to bypass Click's stdin prompt and Rich's terminal output respectively. The production path in `cli.py` passes both as `True`.
+
+**`contextlib.nullcontext()` for no-op progress**: When `progress=False`, a `contextlib.nullcontext()` is used as a drop-in replacement for the Rich `Progress` context manager. This avoids an `if progress:` branch inside the async extraction code and keeps the coroutine-building loop uniform.
+
+**Entity/relationship type passing**: Click tuples (`tuple[str, ...]`) are converted to `list[str] | None` before being passed to `extract_triples`. An empty tuple is converted to `None` to signal "unconstrained" to `build_extraction_prompt`, consistent with the F04 notes.
