@@ -41,3 +41,15 @@ The default should be set to --concurrency 1.
 **`NewType` aliases used**: `EntityName = NewType("EntityName", str)` and `RelationshipLabel = NewType("RelationshipLabel", str)` should be defined and used consistently. These make complex type annotations self-documenting per AGENTS.md guidelines.
 
 **`frozen=True` on all models**: All domain models use `model_config = ConfigDict(frozen=True)`. This prevents accidental mutation and makes them safe for use as dict keys post-normalization. If this causes downstream friction (e.g. in postprocessing where mutations might be easier), the Code agent may relax it on specific models but must document the rationale.
+
+## F02 — Tests (test-writer notes)
+
+**`tests/test_models.py` is the new test file** for F02. It imports `Chunk`, `Entity`, `Provenance`, and `Triple` from `kgb.models`. These classes do not yet exist — all tests will fail at the import/collection stage until the Code agent implements `src/kgb/models.py`.
+
+**Import error is expected in the red phase**: The test runner reports `ImportError: cannot import name 'Chunk' from 'kgb.models'`. This is correct TDD behaviour; the Code agent must define all four model classes to make the tests collectible and then passing.
+
+**Validation error match patterns**: Tests that assert a `ValidationError` is raised for out-of-range offsets use `pytest.raises(ValidationError, match="chunk")` (for `Provenance`) and `pytest.raises(ValidationError, match="char")` (for `Chunk`). The Code agent's validator error messages must include the word `"chunk"` or `"char"` respectively, or the match argument should be removed/adjusted. The intent is to confirm the right field is being rejected.
+
+**Immutability tests use `(ValidationError, TypeError)`**: Pydantic v2 frozen models raise `ValidationError` on field assignment in some contexts and `TypeError` in others depending on how the assignment is attempted. Both are acceptable — the test catches either.
+
+**`object_entity` vs. `"object"` alias in serialisation test**: `test_triple_model_dump_returns_expected_dict_structure` accepts either `"object_entity"` or `"object"` as the dict key, since the plan leaves the JSON alias decision to the Code agent. If the Code agent adds `Field(alias="object")` with `model_config = ConfigDict(populate_by_name=True)`, `model_dump()` without `by_alias=True` will still use `"object_entity"`. The test accommodates both.
