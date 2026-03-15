@@ -76,13 +76,31 @@
       stroke-width: 1.5px;
       stroke-opacity: 0.7;
       fill: none;
+      transition: stroke 0.1s, stroke-width 0.1s, stroke-opacity 0.1s;
     }
+    .link.link-outgoing {
+      stroke: #7c83fd;
+      stroke-width: 2.5px;
+      stroke-opacity: 1;
+    }
+    .link.link-dimmed {
+      stroke-opacity: 0.15;
+    }
+
     .link-label {
       font-size: 9px;
       fill: #556;
       pointer-events: none;
       text-anchor: middle;
       dominant-baseline: middle;
+      transition: fill 0.1s, opacity 0.1s;
+    }
+    .link-label.link-label-outgoing {
+      fill: #7c83fd;
+      font-weight: 600;
+    }
+    .link-label.link-label-dimmed {
+      opacity: 0.15;
     }
 
     .node circle {
@@ -305,9 +323,38 @@ const GRAPH_DATA = {{ graph_data_json | safe }};
     tooltip.style.display = "none";
   }
 
+  // -------------------------------------------------------------------------
+  // Node hover: outgoing-edge highlight (FR-VIS-07 extension)
+  // -------------------------------------------------------------------------
+
+  function highlightOutgoingEdges(hoveredNodeId) {
+    linkEls.classed("link-outgoing", function (d) {
+      var srcId = typeof d.source === "object" ? d.source.id : d.source;
+      return srcId === hoveredNodeId;
+    });
+    linkEls.classed("link-dimmed", function (d) {
+      var srcId = typeof d.source === "object" ? d.source.id : d.source;
+      return srcId !== hoveredNodeId;
+    });
+    linkLabelEls.classed("link-label-outgoing", function (d) {
+      var srcId = typeof d.source === "object" ? d.source.id : d.source;
+      return srcId === hoveredNodeId;
+    });
+    linkLabelEls.classed("link-label-dimmed", function (d) {
+      var srcId = typeof d.source === "object" ? d.source.id : d.source;
+      return srcId !== hoveredNodeId;
+    });
+  }
+
+  function clearEdgeHighlight() {
+    linkEls.classed("link-outgoing", false).classed("link-dimmed", false);
+    linkLabelEls.classed("link-label-outgoing", false).classed("link-label-dimmed", false);
+  }
+
   // Node tooltips
   nodeEls
     .on("mouseover", function (event, d) {
+      highlightOutgoingEdges(d.id);
       const typeStr = d.type ? d.type : "—";
       showTooltip(event,
         '<div class="tooltip-title">' + escHtml(d.id) + '</div>' +
@@ -315,7 +362,10 @@ const GRAPH_DATA = {{ graph_data_json | safe }};
       );
     })
     .on("mousemove", positionTooltip)
-    .on("mouseout", hideTooltip);
+    .on("mouseout", function () {
+      clearEdgeHighlight();
+      hideTooltip();
+    });
 
   // Edge tooltips
   linkEls
