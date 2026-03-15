@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KGB — Knowledge Graph Explorer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: #1a1d27;
+      border-bottom: 1px solid #2d3148;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    #toolbar h1 {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: #7c83fd;
+      white-space: nowrap;
+    }
+
+    #search {
+      flex: 1;
+      max-width: 360px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #3a3f5c;
+      background: #0f1117;
+      color: #e2e8f0;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    #search:focus { border-color: #7c83fd; }
+    #search::placeholder { color: #556; }
+
+    #stats {
+      font-size: 12px;
+      color: #556;
+      white-space: nowrap;
+    }
+
+    #graph-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    svg:active { cursor: grabbing; }
+
+    .link {
+      stroke: #3a3f5c;
+      stroke-width: 1.5px;
+      stroke-opacity: 0.7;
+      fill: none;
+    }
+    .link-label {
+      font-size: 9px;
+      fill: #556;
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .node circle {
+      fill: #2d3148;
+      stroke: #7c83fd;
+      stroke-width: 1.5px;
+      cursor: pointer;
+      transition: stroke-width 0.1s, stroke 0.1s;
+    }
+    .node circle:hover { stroke-width: 3px; }
+
+    .node.highlighted circle {
+      stroke: #f59e0b;
+      stroke-width: 4px;
+    }
+
+    .node-label {
+      font-size: 11px;
+      fill: #cbd5e1;
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: hanging;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: #1a1d27;
+      border: 1px solid #3a3f5c;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.6;
+      max-width: 280px;
+      word-break: break-word;
+      display: none;
+      z-index: 100;
+      color: #e2e8f0;
+    }
+    #tooltip .tooltip-title {
+      font-weight: 600;
+      color: #7c83fd;
+      margin-bottom: 2px;
+    }
+    #tooltip .tooltip-row { color: #94a3b8; }
+    #tooltip .tooltip-row span { color: #e2e8f0; }
+  </style>
+</head>
+<body>
+
+<div id="toolbar">
+  <h1>KGB Graph Explorer</h1>
+  <input
+    id="search"
+    type="text"
+    placeholder="Search nodes (substring match)…"
+    autocomplete="off"
+    spellcheck="false"
+  />
+  <div id="stats"></div>
+</div>
+
+<div id="graph-container">
+  <svg id="svg">
+    <defs>
+      <marker id="arrowhead" viewBox="0 -4 8 8" refX="18" refY="0"
+              markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0,-4L8,0L0,4" fill="#3a3f5c" />
+      </marker>
+    </defs>
+    <g id="zoom-layer">
+      <g id="links-layer"></g>
+      <g id="link-labels-layer"></g>
+      <g id="nodes-layer"></g>
+    </g>
+  </svg>
+  <div id="tooltip"></div>
+</div>
+
+<script>
+{{ d3_source | safe }}
+</script>
+
+<script>
+const GRAPH_DATA = {{ graph_data_json | safe }};
+
+(function () {
+  "use strict";
+
+  // -------------------------------------------------------------------------
+  // Data preparation
+  // -------------------------------------------------------------------------
+
+  const nodes = (GRAPH_DATA.nodes || []).map(function (n) {
+    return { id: n.id, type: n.type || null };
+  });
+
+  const links = (GRAPH_DATA.links || []).map(function (l) {
+    return {
+      source: l.source,
+      target: l.target,
+      relationship: l.relationship,
+      provenance: l.provenance || {}
+    };
+  });
+
+  // Update stats bar
+  document.getElementById("stats").textContent =
+    nodes.length + " nodes · " + links.length + " edges";
+
+  // -------------------------------------------------------------------------
+  // SVG / zoom setup
+  // -------------------------------------------------------------------------
+
+  const svg = d3.select("#svg");
+  const zoomLayer = svg.select("#zoom-layer");
+
+  const zoom = d3.zoom()
+    .scaleExtent([0.05, 8])
+    .on("zoom", function (event) {
+      zoomLayer.attr("transform", event.transform);
+    });
+
+  svg.call(zoom);
+
+  // -------------------------------------------------------------------------
+  // Force simulation
+  // -------------------------------------------------------------------------
+
+  const width = document.getElementById("graph-container").clientWidth || 800;
+  const height = document.getElementById("graph-container").clientHeight || 600;
+
+  const simulation = d3.forceSimulation(nodes)
+    .force("link", d3.forceLink(links).id(function (d) { return d.id; }).distance(120))
+    .force("charge", d3.forceManyBody().strength(-300))
+    .force("center", d3.forceCenter(width / 2, height / 2))
+    .force("collide", d3.forceCollide(30))
+    .alphaDecay(0.03);
+
+  // -------------------------------------------------------------------------
+  // Render links
+  // -------------------------------------------------------------------------
+
+  const linkEls = zoomLayer.select("#links-layer")
+    .selectAll("line")
+    .data(links)
+    .enter()
+    .append("line")
+    .attr("class", "link")
+    .attr("marker-end", "url(#arrowhead)");
+
+  const linkLabelEls = zoomLayer.select("#link-labels-layer")
+    .selectAll("text")
+    .data(links)
+    .enter()
+    .append("text")
+    .attr("class", "link-label")
+    .text(function (d) { return d.relationship; });
+
+  // -------------------------------------------------------------------------
+  // Render nodes
+  // -------------------------------------------------------------------------
+
+  const nodeEls = zoomLayer.select("#nodes-layer")
+    .selectAll("g")
+    .data(nodes)
+    .enter()
+    .append("g")
+    .attr("class", "node")
+    .call(
+      d3.drag()
+        .on("start", function (event, d) {
+          if (!event.active) simulation.alphaTarget(0.3).restart();
+          d.fx = d.x;
+          d.fy = d.y;
+        })
+        .on("drag", function (event, d) {
+          d.fx = event.x;
+          d.fy = event.y;
+        })
+        .on("end", function (event, d) {
+          if (!event.active) simulation.alphaTarget(0);
+          d.fx = null;
+          d.fy = null;
+        })
+    );
+
+  nodeEls.append("circle").attr("r", 12);
+
+  nodeEls.append("text")
+    .attr("class", "node-label")
+    .attr("dy", 15)
+    .text(function (d) { return d.id; });
+
+  // -------------------------------------------------------------------------
+  // Tooltip
+  // -------------------------------------------------------------------------
+
+  const tooltip = document.getElementById("tooltip");
+
+  function showTooltip(event, html) {
+    tooltip.innerHTML = html;
+    tooltip.style.display = "block";
+    positionTooltip(event);
+  }
+
+  function positionTooltip(event) {
+    const container = document.getElementById("graph-container");
+    const rect = container.getBoundingClientRect();
+    const x = event.clientX - rect.left + 12;
+    const y = event.clientY - rect.top + 12;
+    const tipW = tooltip.offsetWidth;
+    const tipH = tooltip.offsetHeight;
+    tooltip.style.left = (x + tipW > rect.width ? x - tipW - 24 : x) + "px";
+    tooltip.style.top  = (y + tipH > rect.height ? y - tipH - 24 : y) + "px";
+  }
+
+  function hideTooltip() {
+    tooltip.style.display = "none";
+  }
+
+  // Node tooltips
+  nodeEls
+    .on("mouseover", function (event, d) {
+      const typeStr = d.type ? d.type : "—";
+      showTooltip(event,
+        '<div class="tooltip-title">' + escHtml(d.id) + '</div>' +
+        '<div class="tooltip-row">type: <span>' + escHtml(typeStr) + '</span></div>'
+      );
+    })
+    .on("mousemove", positionTooltip)
+    .on("mouseout", hideTooltip);
+
+  // Edge tooltips
+  linkEls
+    .on("mouseover", function (event, d) {
+      const p = d.provenance || {};
+      showTooltip(event,
+        '<div class="tooltip-title">' + escHtml(d.relationship) + '</div>' +
+        '<div class="tooltip-row">source: <span>' + escHtml(d.source.id || d.source) + '</span></div>' +
+        '<div class="tooltip-row">target: <span>' + escHtml(d.target.id || d.target) + '</span></div>' +
+        '<div class="tooltip-row">file: <span>' + escHtml(p.source_file || "—") + '</span></div>' +
+        '<div class="tooltip-row">chars: <span>' + (p.chunk_start != null ? p.chunk_start + '–' + p.chunk_end : "—") + '</span></div>'
+      );
+    })
+    .on("mousemove", positionTooltip)
+    .on("mouseout", hideTooltip);
+
+  // -------------------------------------------------------------------------
+  // Simulation tick
+  // -------------------------------------------------------------------------
+
+  simulation.on("tick", function () {
+    linkEls
+      .attr("x1", function (d) { return d.source.x; })
+      .attr("y1", function (d) { return d.source.y; })
+      .attr("x2", function (d) { return d.target.x; })
+      .attr("y2", function (d) { return d.target.y; });
+
+    linkLabelEls
+      .attr("x", function (d) { return (d.source.x + d.target.x) / 2; })
+      .attr("y", function (d) { return (d.source.y + d.target.y) / 2; });
+
+    nodeEls.attr("transform", function (d) {
+      return "translate(" + d.x + "," + d.y + ")";
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Search / highlight (FR-VIS-09)
+  // -------------------------------------------------------------------------
+
+  // Build adjacency: nodeId -> list of {neighbourId, relationship}
+  function buildAdjacency() {
+    var adj = {};
+    nodes.forEach(function (n) { adj[n.id] = []; });
+    links.forEach(function (l) {
+      var srcId = typeof l.source === "object" ? l.source.id : l.source;
+      var tgtId = typeof l.target === "object" ? l.target.id : l.target;
+      if (adj[srcId]) adj[srcId].push({ neighbour: tgtId, rel: l.relationship });
+      if (adj[tgtId]) adj[tgtId].push({ neighbour: srcId, rel: l.relationship });
+    });
+    return adj;
+  }
+
+  var adjacency = buildAdjacency();
+
+  // Rebuild adjacency after simulation resolves string ids to objects
+  simulation.on("end.adj", function () { adjacency = buildAdjacency(); });
+
+  document.getElementById("search").addEventListener("input", function () {
+    var query = this.value.toLowerCase().trim();
+
+    nodeEls.classed("highlighted", function (d) {
+      if (query === "") return false;
+
+      // Match against node id
+      if (d.id.toLowerCase().indexOf(query) !== -1) return true;
+
+      // Match against "{nodeId} :: {relationship}" for each connected edge
+      var edges = adjacency[d.id] || [];
+      for (var i = 0; i < edges.length; i++) {
+        var searchStr = d.id.toLowerCase() + " :: " + edges[i].rel.toLowerCase();
+        if (searchStr.indexOf(query) !== -1) return true;
+      }
+      return false;
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Utility
+  // -------------------------------------------------------------------------
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+}());
+</script>
+
+</body>
+</html>

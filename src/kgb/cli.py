@@ -1,19 +1,24 @@
 """CLI entry point for KGB — Knowledge Graph Builder.
 
-Defines the top-level ``kgb`` Click group and the ``extract`` subcommand,
-including all argument declarations and environment variable validation.
-Pipeline logic lives in :mod:`kgb.pipeline`; this module stays thin and
-delegates to :func:`kgb.pipeline.run_pipeline` via :func:`asyncio.run`.
+Defines the top-level ``kgb`` Click group and the ``extract`` and
+``visualise`` subcommands.  Pipeline logic lives in :mod:`kgb.pipeline`;
+graph visualisation logic lives in :mod:`kgb.visualisation`.  This module
+stays thin and delegates all non-trivial work to those modules.
 """
 
 import asyncio
+import json
 import logging
 import os
+import sys
+from pathlib import Path
 
 import click
 import openai
 
 from kgb.pipeline import run_pipeline
+from kgb.visualisation.renderer import render_html
+from kgb.visualisation.validator import validate_graph_json
 
 
 @click.group()
@@ -140,3 +145,55 @@ def extract(
             progress=True,
         )
     )
+
+
+@cli.command()
+@click.option(
+    "--input",
+    "input_path",
+    required=True,
+    type=click.Path(exists=True),
+    help="Path to a kgb extract JSON knowledge graph file.",
+)
+@click.option(
+    "--output",
+    "output_path",
+    required=True,
+    type=click.Path(),
+    help="Path for the output self-contained HTML visualisation file.",
+)
+def visualise(input_path: str, output_path: str) -> None:
+    """Render an interactive D3.js graph explorer from a kgb extract JSON file.
+
+    Reads the NetworkX node-link JSON produced by ``kgb extract``, validates
+    its schema, and writes a fully self-contained HTML file that can be opened
+    in any modern browser — no internet connection required.
+    """
+    # Read and parse input
+    try:
+        raw = Path(input_path).read_text(encoding="utf-8")
+    except OSError as exc:
+        click.echo(f"Error reading input file: {exc}", err=True)
+        sys.exit(1)
+
+    try:
+        graph_data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        click.echo(f"Error: input file is not valid JSON — {exc}", err=True)
+        sys.exit(1)
+
+    # Validate schema
+    try:
+        validate_graph_json(graph_data)
+    except ValueError as exc:
+        click.echo(
+            f"Error: input file does not match the kgb graph schema:\n{exc}", err=True
+        )
+        sys.exit(1)
+
+    # Render HTML
+    html = render_html(graph_data)
+
+    # Write output
+    Path(output_path).write_text(html, encoding="utf-8")
+    click.echo(f"Visualisation written to {output_path}")

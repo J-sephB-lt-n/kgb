@@ -26,6 +26,8 @@ export OPENAI_BASE_URL="your-openai-base-url"
 
 ### Usage
 
+#### Extract a knowledge graph
+
 ```bash
 uv run kgb extract \
   --input document.txt \
@@ -36,6 +38,21 @@ uv run kgb extract \
   --concurrency 5 \
   [--verbose]
 ```
+
+#### Visualise a knowledge graph
+
+```bash
+uv run kgb visualise \
+  --input output/graph.json \
+  --output output/graph.html
+```
+
+Opens `graph.html` in any modern browser — no internet connection required.
+The file is fully self-contained: D3.js v7 and all graph data are embedded inline.
+
+Features: force-directed layout, node drag, pan/zoom, always-visible labels,
+node/edge hover tooltips with provenance, and case-insensitive search with
+highlight.
 
 ### Running Tests
 

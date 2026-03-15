@@ -131,7 +131,7 @@ def test_valid_graph_with_multiple_links_does_not_raise() -> None:
 def test_non_dict_input_raises_value_error() -> None:
     """Input that is not a dict raises ValueError."""
     with pytest.raises(ValueError, match=r"(?i)dict|object|mapping"):
-        validate_graph_json([])  # type: ignore[arg-type]
+        validate_graph_json([])
 
 
 def test_missing_directed_key_raises_value_error() -> None:

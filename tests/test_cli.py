@@ -4,6 +4,7 @@ Uses Click's CliRunner to invoke commands in-process without spawning subprocess
 All tests must complete in under 1 second.
 """
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -21,7 +22,9 @@ def test_help_exits_zero() -> None:
     """Invoking `kgb --help` exits with code 0."""
     runner = CliRunner()
     result = runner.invoke(cli, ["--help"])
-    assert result.exit_code == 0, f"Expected exit code 0, got {result.exit_code}. Output:\n{result.output}"
+    assert result.exit_code == 0, (
+        f"Expected exit code 0, got {result.exit_code}. Output:\n{result.output}"
+    )
 
 
 def test_help_output_mentions_extract() -> None:
@@ -83,9 +86,12 @@ def test_extract_missing_openai_api_key_gives_nonzero_exit() -> None:
             cli,
             [
                 "extract",
-                "--input", "doc.txt",
-                "--output", "graph.json",
-                "--model", "gpt-4",
+                "--input",
+                "doc.txt",
+                "--output",
+                "graph.json",
+                "--model",
+                "gpt-4",
             ],
         )
     assert result.exit_code != 0, (
@@ -102,12 +108,17 @@ def test_extract_missing_openai_api_key_mentions_key_name() -> None:
             cli,
             [
                 "extract",
-                "--input", "doc.txt",
-                "--output", "graph.json",
-                "--model", "gpt-4",
+                "--input",
+                "doc.txt",
+                "--output",
+                "graph.json",
+                "--model",
+                "gpt-4",
             ],
         )
-    combined_output = (result.output or "") + (str(result.exception) if result.exception else "")
+    combined_output = (result.output or "") + (
+        str(result.exception) if result.exception else ""
+    )
     assert "OPENAI_API_KEY" in combined_output, (
         f"Expected 'OPENAI_API_KEY' in error output. Output:\n{result.output}"
     )
@@ -122,9 +133,12 @@ def test_extract_missing_openai_base_url_gives_nonzero_exit() -> None:
             cli,
             [
                 "extract",
-                "--input", "doc.txt",
-                "--output", "graph.json",
-                "--model", "gpt-4",
+                "--input",
+                "doc.txt",
+                "--output",
+                "graph.json",
+                "--model",
+                "gpt-4",
             ],
         )
     assert result.exit_code != 0, (
@@ -141,12 +155,17 @@ def test_extract_missing_openai_base_url_mentions_key_name() -> None:
             cli,
             [
                 "extract",
-                "--input", "doc.txt",
-                "--output", "graph.json",
-                "--model", "gpt-4",
+                "--input",
+                "doc.txt",
+                "--output",
+                "graph.json",
+                "--model",
+                "gpt-4",
             ],
         )
-    combined_output = (result.output or "") + (str(result.exception) if result.exception else "")
+    combined_output = (result.output or "") + (
+        str(result.exception) if result.exception else ""
+    )
     assert "OPENAI_BASE_URL" in combined_output, (
         f"Expected 'OPENAI_BASE_URL' in error output. Output:\n{result.output}"
     )
@@ -157,7 +176,7 @@ def test_extract_missing_openai_base_url_mentions_key_name() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_extract_default_chunk_size(tmp_path: "pytest.TempPathFactory") -> None:
+def test_extract_default_chunk_size(tmp_path: Path) -> None:
     """Default value for --chunk-size is 4000."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("hello world")
@@ -169,9 +188,12 @@ def test_extract_default_chunk_size(tmp_path: "pytest.TempPathFactory") -> None:
             cli,
             [
                 "extract",
-                "--input", str(input_file),
-                "--output", str(output_file),
-                "--model", "gpt-4",
+                "--input",
+                str(input_file),
+                "--output",
+                str(output_file),
+                "--model",
+                "gpt-4",
             ],
             catch_exceptions=True,
         )
@@ -186,7 +208,7 @@ def test_extract_default_chunk_size(tmp_path: "pytest.TempPathFactory") -> None:
     )
 
 
-def test_extract_default_chunk_overlap(tmp_path: "pytest.TempPathFactory") -> None:
+def test_extract_default_chunk_overlap(tmp_path: Path) -> None:
     """Default value for --chunk-overlap is 500."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("hello world")
@@ -198,9 +220,12 @@ def test_extract_default_chunk_overlap(tmp_path: "pytest.TempPathFactory") -> No
             cli,
             [
                 "extract",
-                "--input", str(input_file),
-                "--output", str(output_file),
-                "--model", "gpt-4",
+                "--input",
+                str(input_file),
+                "--output",
+                str(output_file),
+                "--model",
+                "gpt-4",
             ],
             catch_exceptions=True,
         )
@@ -212,7 +237,7 @@ def test_extract_default_chunk_overlap(tmp_path: "pytest.TempPathFactory") -> No
     )
 
 
-def test_extract_default_concurrency(tmp_path: "pytest.TempPathFactory") -> None:
+def test_extract_default_concurrency(tmp_path: Path) -> None:
     """Default value for --concurrency is 5."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("hello world")
@@ -224,9 +249,12 @@ def test_extract_default_concurrency(tmp_path: "pytest.TempPathFactory") -> None
             cli,
             [
                 "extract",
-                "--input", str(input_file),
-                "--output", str(output_file),
-                "--model", "gpt-4",
+                "--input",
+                str(input_file),
+                "--output",
+                str(output_file),
+                "--model",
+                "gpt-4",
             ],
             catch_exceptions=True,
         )
@@ -238,7 +266,9 @@ def test_extract_default_concurrency(tmp_path: "pytest.TempPathFactory") -> None
     )
 
 
-def test_extract_explicit_defaults_do_not_cause_parse_error(tmp_path: "pytest.TempPathFactory") -> None:
+def test_extract_explicit_defaults_do_not_cause_parse_error(
+    tmp_path: Path,
+) -> None:
     """Passing all defaults explicitly must not cause any argument parsing error."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("hello world")
@@ -250,12 +280,18 @@ def test_extract_explicit_defaults_do_not_cause_parse_error(tmp_path: "pytest.Te
             cli,
             [
                 "extract",
-                "--input", str(input_file),
-                "--output", str(output_file),
-                "--model", "gpt-4",
-                "--chunk-size", "4000",
-                "--chunk-overlap", "500",
-                "--concurrency", "5",
+                "--input",
+                str(input_file),
+                "--output",
+                str(output_file),
+                "--model",
+                "gpt-4",
+                "--chunk-size",
+                "4000",
+                "--chunk-overlap",
+                "500",
+                "--concurrency",
+                "5",
             ],
             catch_exceptions=True,
         )
