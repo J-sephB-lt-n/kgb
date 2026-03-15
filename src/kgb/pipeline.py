@@ -28,7 +28,7 @@ from typing import Any
 import click
 import openai
 
-from kgb.extraction.extractor import extract_triples
+from kgb.extraction.extractor import ExtractionResult, extract_triples
 from kgb.ingestion.chunking import chunk_text
 from kgb.ingestion.reader import read_file
 from kgb.models import Chunk, FilePath, Triple
@@ -119,7 +119,9 @@ async def run_pipeline(
     # ------------------------------------------------------------------
     semaphore = asyncio.Semaphore(concurrency)
     entity_types: list[str] | None = list(entities) if entities else None
-    relationship_types: list[str] | None = list(relationships) if relationships else None
+    relationship_types: list[str] | None = (
+        list(relationships) if relationships else None
+    )
 
     progress_ctx: AbstractContextManager[Any]
     if progress:
@@ -133,6 +135,10 @@ async def run_pipeline(
     else:
         progress_ctx = contextlib.nullcontext()
 
+    total_input_tokens: int = 0
+    total_output_tokens: int = 0
+    task_id: Any = None
+
     with progress_ctx as rich_progress:
         if progress and rich_progress is not None:
             task_id = rich_progress.add_task(
@@ -141,8 +147,9 @@ async def run_pipeline(
 
         async def _extract_with_progress(
             chunk_num: int, doc_idx: int, chunk: Chunk
-        ) -> list[Triple]:
+        ) -> ExtractionResult:
             """Call extract_triples, update the progress description, and advance the bar."""
+            nonlocal total_input_tokens, total_output_tokens
             result = await extract_triples(
                 chunk=chunk,
                 client=client,
@@ -151,9 +158,15 @@ async def run_pipeline(
                 entity_types=entity_types,
                 relationship_types=relationship_types,
             )
+            total_input_tokens += result.input_tokens
+            total_output_tokens += result.output_tokens
             if progress and rich_progress is not None:
+                assert task_id is not None, (
+                    "task_id must be set when progress=True and rich_progress is not None"
+                )
                 description = (
                     f"chunk {chunk_num}/{total_chunks} in document {doc_idx}/{num_files}"
+                    f" | in_tokens: {total_input_tokens:,} out_tokens: {total_output_tokens:,}"
                 )
                 rich_progress.update(task_id, description=description)
                 rich_progress.advance(task_id)
@@ -163,12 +176,12 @@ async def run_pipeline(
             _extract_with_progress(chunk_num=chunk_num, doc_idx=doc_idx, chunk=chunk)
             for chunk_num, (doc_idx, chunk) in enumerate(all_chunks, start=1)
         ]
-        results: list[list[Triple]] = await asyncio.gather(*coroutines)
+        extraction_results: list[ExtractionResult] = await asyncio.gather(*coroutines)
 
     # ------------------------------------------------------------------
     # Stage 4: Flatten, normalize, and deduplicate (FR-5)
     # ------------------------------------------------------------------
-    all_triples: list[Triple] = [t for chunk_triples in results for t in chunk_triples]
+    all_triples: list[Triple] = [t for er in extraction_results for t in er.triples]
     triples_extracted = len(all_triples)
 
     normalized = normalize_triples(all_triples)
@@ -192,3 +205,5 @@ async def run_pipeline(
     click.echo(f"  Edges:              {edge_count}")
     click.echo(f"  Triples extracted:  {triples_extracted}")
     click.echo(f"  Duplicates removed: {duplicates_removed}")
+    click.echo(f"  Input tokens:       {total_input_tokens:,}")
+    click.echo(f"  Output tokens:      {total_output_tokens:,}")

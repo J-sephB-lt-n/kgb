@@ -11,9 +11,12 @@ Design notes:
 - Concurrency is limited by acquiring ``semaphore`` before each API call.
 - Errors from the API propagate uncaught (fail-fast policy per AGENTS.md and
   PRD NFR-2).
+- Token usage (input and output) is returned alongside extracted triples so
+  the pipeline can display a running total in the progress bar.
 """
 
 import asyncio
+from dataclasses import dataclass
 
 import openai
 
@@ -30,6 +33,23 @@ from kgb.models import (
 )
 
 
+@dataclass(frozen=True)
+class ExtractionResult:
+    """The outcome of a single ``extract_triples`` call.
+
+    Attributes:
+        triples: Knowledge graph triples parsed from the LLM response.
+        input_tokens: Number of prompt tokens consumed by this API call, as
+            reported by ``response.usage.prompt_tokens``.
+        output_tokens: Number of completion tokens produced by this API call,
+            as reported by ``response.usage.completion_tokens``.
+    """
+
+    triples: list[Triple]
+    input_tokens: int
+    output_tokens: int
+
+
 async def extract_triples(
     chunk: Chunk,
     client: openai.AsyncOpenAI,
@@ -37,7 +57,7 @@ async def extract_triples(
     semaphore: asyncio.Semaphore,
     entity_types: list[str] | None = None,
     relationship_types: list[str] | None = None,
-) -> list[Triple]:
+) -> ExtractionResult:
     """Extract knowledge graph triples from a single text chunk via the LLM.
 
     Acquires ``semaphore`` before sending the API request to enforce the
@@ -56,11 +76,13 @@ async def extract_triples(
             ``None`` or ``[]`` means unconstrained.
 
     Returns:
-        A list of ``Triple`` domain objects extracted from the chunk.  May be
-        empty if the LLM found no triples in the text.
+        An ``ExtractionResult`` containing the extracted triples plus the
+        input and output token counts reported by the API.
 
     Raises:
         openai.APIError: Propagated uncaught if the API call fails.
+        AssertionError: If ``response.usage`` is ``None`` (the API did not
+            return token usage data).
         Exception: Any other exception from the API call propagates uncaught.
     """
     messages = build_extraction_prompt(
@@ -82,6 +104,11 @@ async def extract_triples(
         "LLM response.choices[0].message.parsed must not be None; "
         "the API returned an unparsed response"
     )
+
+    assert response.usage is not None, (
+        "LLM response.usage must not be None; the API did not return token usage data"
+    )
+
     extraction_result: LLMExtractionResult = parsed
 
     provenance = Provenance(
@@ -90,7 +117,7 @@ async def extract_triples(
         chunk_end=chunk.char_end,
     )
 
-    return [
+    triples = [
         Triple(
             subject=Entity(
                 name=EntityName(llm_triple.subject.name),
@@ -105,3 +132,9 @@ async def extract_triples(
         )
         for llm_triple in extraction_result.triples
     ]
+
+    return ExtractionResult(
+        triples=triples,
+        input_tokens=response.usage.prompt_tokens,
+        output_tokens=response.usage.completion_tokens,
+    )

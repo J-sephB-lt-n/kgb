@@ -17,7 +17,7 @@ import pytest
 
 from kgb.extraction.prompts import build_extraction_prompt
 from kgb.extraction.schemas import LLMEntity, LLMExtractionResult, LLMTriple
-from kgb.extraction.extractor import extract_triples
+from kgb.extraction.extractor import ExtractionResult, extract_triples
 from kgb.models import Chunk, FilePath, Triple
 
 
@@ -60,6 +60,10 @@ def _make_llm_triple(
 def _make_mock_client(result: LLMExtractionResult) -> MagicMock:
     """Return a mock ``AsyncOpenAI`` client whose ``beta.chat.completions.parse``
     returns a response where ``choices[0].message.parsed`` is *result*.
+
+    The mock response includes ``usage.prompt_tokens = 10`` and
+    ``usage.completion_tokens = 5`` so that callers which read token counts
+    receive valid integers.
     """
     mock_message = MagicMock()
     mock_message.parsed = result
@@ -67,8 +71,13 @@ def _make_mock_client(result: LLMExtractionResult) -> MagicMock:
     mock_choice = MagicMock()
     mock_choice.message = mock_message
 
+    mock_usage = MagicMock()
+    mock_usage.prompt_tokens = 10
+    mock_usage.completion_tokens = 5
+
     mock_response = MagicMock()
     mock_response.choices = [mock_choice]
+    mock_response.usage = mock_usage
 
     mock_parse = AsyncMock(return_value=mock_response)
 
@@ -160,7 +169,9 @@ def test_build_extraction_prompt_entity_types_appear_in_system_message() -> None
     )
     system_content: str = messages[0]["content"]
     assert "person" in system_content, "System message must contain 'person'"
-    assert "organization" in system_content, "System message must contain 'organization'"
+    assert "organization" in system_content, (
+        "System message must contain 'organization'"
+    )
 
 
 def test_build_extraction_prompt_relationship_types_appear_in_system_message() -> None:
@@ -189,7 +200,9 @@ def test_build_extraction_prompt_both_constraints_appear_in_system_message() -> 
         )
 
 
-def test_build_extraction_prompt_empty_entity_types_list_behaves_as_unconstrained() -> None:
+def test_build_extraction_prompt_empty_entity_types_list_behaves_as_unconstrained() -> (
+    None
+):
     """With entity_types=[], the system message behaves as if no entity constraint was given."""
     messages_empty = build_extraction_prompt(
         chunk_text="Any text.",
@@ -207,7 +220,9 @@ def test_build_extraction_prompt_empty_entity_types_list_behaves_as_unconstraine
     )
 
 
-def test_build_extraction_prompt_empty_relationship_types_list_behaves_as_unconstrained() -> None:
+def test_build_extraction_prompt_empty_relationship_types_list_behaves_as_unconstrained() -> (
+    None
+):
     """With relationship_types=[], the system message behaves as if no relationship constraint was given."""
     messages_empty = build_extraction_prompt(
         chunk_text="Any text.",
@@ -232,56 +247,79 @@ def test_build_extraction_prompt_empty_relationship_types_list_behaves_as_uncons
 async def test_extract_triples_happy_path_returns_one_triple() -> None:
     """Given a mock client returning one LLMTriple, extract_triples returns one Triple."""
     chunk = _make_chunk()
-    llm_triple = _make_llm_triple(subject_name="Alice", predicate="works-at", object_name="Acme Corp")
-    result = LLMExtractionResult(triples=[llm_triple])
-    client = _make_mock_client(result)
+    llm_triple = _make_llm_triple(
+        subject_name="Alice", predicate="works-at", object_name="Acme Corp"
+    )
+    llm_result = LLMExtractionResult(triples=[llm_triple])
+    client = _make_mock_client(llm_result)
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(
+    result = await extract_triples(
         chunk=chunk,
         client=client,
         model="test-model",
         semaphore=semaphore,
     )
 
-    assert len(triples) == 1, "Expected exactly one Triple in the result"
-    assert isinstance(triples[0], Triple), "Result elements must be Triple instances"
+    assert isinstance(result, ExtractionResult), (
+        "Return value must be an ExtractionResult"
+    )
+    assert len(result.triples) == 1, "Expected exactly one Triple in the result"
+    assert isinstance(result.triples[0], Triple), (
+        "Result elements must be Triple instances"
+    )
 
 
 async def test_extract_triples_subject_name_matches_llm_response() -> None:
     """The returned Triple.subject.name equals the LLMTriple.subject.name."""
     chunk = _make_chunk()
-    llm_triple = _make_llm_triple(subject_name="Alice", predicate="works-at", object_name="Acme Corp")
+    llm_triple = _make_llm_triple(
+        subject_name="Alice", predicate="works-at", object_name="Acme Corp"
+    )
     client = _make_mock_client(LLMExtractionResult(triples=[llm_triple]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].subject.name == "Alice", "subject.name must match LLMTriple.subject.name"
+    assert result.triples[0].subject.name == "Alice", (
+        "subject.name must match LLMTriple.subject.name"
+    )
 
 
 async def test_extract_triples_predicate_matches_llm_response() -> None:
     """The returned Triple.predicate equals the LLMTriple.predicate."""
     chunk = _make_chunk()
-    llm_triple = _make_llm_triple(subject_name="Alice", predicate="works-at", object_name="Acme Corp")
+    llm_triple = _make_llm_triple(
+        subject_name="Alice", predicate="works-at", object_name="Acme Corp"
+    )
     client = _make_mock_client(LLMExtractionResult(triples=[llm_triple]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].predicate == "works-at", "predicate must match LLMTriple.predicate"
+    assert result.triples[0].predicate == "works-at", (
+        "predicate must match LLMTriple.predicate"
+    )
 
 
 async def test_extract_triples_object_name_matches_llm_response() -> None:
     """The returned Triple.object_entity.name equals the LLMTriple.object.name."""
     chunk = _make_chunk()
-    llm_triple = _make_llm_triple(subject_name="Alice", predicate="works-at", object_name="Acme Corp")
+    llm_triple = _make_llm_triple(
+        subject_name="Alice", predicate="works-at", object_name="Acme Corp"
+    )
     client = _make_mock_client(LLMExtractionResult(triples=[llm_triple]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].object_entity.name == "Acme Corp", (
+    assert result.triples[0].object_entity.name == "Acme Corp", (
         "object_entity.name must match LLMTriple.object.name"
     )
 
@@ -292,9 +330,11 @@ async def test_extract_triples_provenance_source_file_matches_chunk() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].provenance.source_file == chunk.source_file, (
+    assert result.triples[0].provenance.source_file == chunk.source_file, (
         "provenance.source_file must equal chunk.source_file"
     )
 
@@ -305,9 +345,11 @@ async def test_extract_triples_provenance_chunk_start_matches_chunk() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].provenance.chunk_start == 50, (
+    assert result.triples[0].provenance.chunk_start == 50, (
         "provenance.chunk_start must equal chunk.char_start"
     )
 
@@ -318,9 +360,11 @@ async def test_extract_triples_provenance_chunk_end_matches_chunk() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].provenance.chunk_end == 70, (
+    assert result.triples[0].provenance.chunk_end == 70, (
         "provenance.chunk_end must equal chunk.char_end"
     )
 
@@ -331,14 +375,16 @@ async def test_extract_triples_provenance_chunk_end_matches_chunk() -> None:
 
 
 async def test_extract_triples_empty_response_returns_empty_list() -> None:
-    """When the LLM returns triples=[], extract_triples returns []."""
+    """When the LLM returns triples=[], extract_triples returns an empty triples list."""
     chunk = _make_chunk()
     client = _make_mock_client(LLMExtractionResult(triples=[]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples == [], "Empty LLM response should yield an empty list"
+    assert result.triples == [], "Empty LLM response should yield an empty triples list"
 
 
 # ---------------------------------------------------------------------------
@@ -357,14 +403,22 @@ async def test_extract_triples_multiple_triples_returns_correct_count() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=llm_triples))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert len(triples) == 3, "Expected three Triple objects for three LLM triples"
+    assert len(result.triples) == 3, (
+        "Expected three Triple objects for three LLM triples"
+    )
 
 
 async def test_extract_triples_multiple_triples_all_have_correct_provenance() -> None:
     """Each of the returned Triple objects carries provenance from the input Chunk."""
-    chunk = _make_chunk(text="Alice works at Acme. Bob reports to Alice. Acme is in London.", char_start=10, char_end=71)
+    chunk = _make_chunk(
+        text="Alice works at Acme. Bob reports to Alice. Acme is in London.",
+        char_start=10,
+        char_end=71,
+    )
     llm_triples = [
         _make_llm_triple("Alice", "works-at", "Acme"),
         _make_llm_triple("Bob", "reports-to", "Alice"),
@@ -373,9 +427,11 @@ async def test_extract_triples_multiple_triples_all_have_correct_provenance() ->
     client = _make_mock_client(LLMExtractionResult(triples=llm_triples))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    for i, triple in enumerate(triples):
+    for i, triple in enumerate(result.triples):
         assert triple.provenance.source_file == chunk.source_file, (
             f"Triple {i} provenance.source_file must equal chunk.source_file"
         )
@@ -398,10 +454,12 @@ async def test_extract_triples_multiple_triples_subject_names_preserved() -> Non
     client = _make_mock_client(LLMExtractionResult(triples=llm_triples))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
     expected_subjects = ["Alice", "Bob", "Acme"]
-    for i, (triple, expected) in enumerate(zip(triples, expected_subjects)):
+    for i, (triple, expected) in enumerate(zip(result.triples, expected_subjects)):
         assert triple.subject.name == expected, (
             f"Triple {i} subject.name should be '{expected}', got '{triple.subject.name}'"
         )
@@ -445,8 +503,12 @@ async def test_extract_triples_semaphore_is_acquired() -> None:
 
     # Run two concurrent calls sharing the same Semaphore(1)
     await asyncio.gather(
-        extract_triples(chunk=chunk, client=mock_client_a, model="test-model", semaphore=semaphore),
-        extract_triples(chunk=chunk, client=mock_client_a, model="test-model", semaphore=semaphore),
+        extract_triples(
+            chunk=chunk, client=mock_client_a, model="test-model", semaphore=semaphore
+        ),
+        extract_triples(
+            chunk=chunk, client=mock_client_a, model="test-model", semaphore=semaphore
+        ),
     )
 
     assert max_concurrent[0] == 1, (
@@ -461,7 +523,9 @@ async def test_extract_triples_semaphore_released_after_call() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=[]))
     semaphore = asyncio.Semaphore(1)
 
-    await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
     # After the call the semaphore should be fully released (value back to 1)
     # Trying to acquire it without waiting should succeed
@@ -487,12 +551,14 @@ async def test_extract_triples_entity_type_propagated_when_set() -> None:
     client = _make_mock_client(LLMExtractionResult(triples=[llm_triple]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].subject.entity_type == "person", (
+    assert result.triples[0].subject.entity_type == "person", (
         "subject.entity_type must be 'person' when LLM returns entity_type='person'"
     )
-    assert triples[0].object_entity.entity_type == "concept", (
+    assert result.triples[0].object_entity.entity_type == "concept", (
         "object_entity.entity_type must be 'concept' when LLM returns entity_type='concept'"
     )
 
@@ -510,12 +576,14 @@ async def test_extract_triples_entity_type_is_none_when_llm_returns_none() -> No
     client = _make_mock_client(LLMExtractionResult(triples=[llm_triple]))
     semaphore = asyncio.Semaphore(5)
 
-    triples = await extract_triples(chunk=chunk, client=client, model="test-model", semaphore=semaphore)
+    result = await extract_triples(
+        chunk=chunk, client=client, model="test-model", semaphore=semaphore
+    )
 
-    assert triples[0].subject.entity_type is None, (
+    assert result.triples[0].subject.entity_type is None, (
         "subject.entity_type must be None when LLM entity_type is None"
     )
-    assert triples[0].object_entity.entity_type is None, (
+    assert result.triples[0].object_entity.entity_type is None, (
         "object_entity.entity_type must be None when LLM entity_type is None"
     )
 
@@ -542,7 +610,9 @@ async def test_extract_triples_api_error_propagates() -> None:
     )
 
     with pytest.raises(openai.APIError):
-        await extract_triples(chunk=chunk, client=mock_client, model="test-model", semaphore=semaphore)
+        await extract_triples(
+            chunk=chunk, client=mock_client, model="test-model", semaphore=semaphore
+        )
 
 
 async def test_extract_triples_generic_exception_propagates() -> None:
@@ -556,7 +626,9 @@ async def test_extract_triples_generic_exception_propagates() -> None:
     )
 
     with pytest.raises(RuntimeError, match="unexpected failure"):
-        await extract_triples(chunk=chunk, client=mock_client, model="test-model", semaphore=semaphore)
+        await extract_triples(
+            chunk=chunk, client=mock_client, model="test-model", semaphore=semaphore
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -569,7 +641,9 @@ def test_llm_extraction_result_instantiation_with_triples() -> None:
     llm_triple = _make_llm_triple()
     result = LLMExtractionResult(triples=[llm_triple])
     assert len(result.triples) == 1, "triples list should contain one element"
-    assert result.triples[0] is llm_triple, "triples[0] should be the provided LLMTriple"
+    assert result.triples[0] is llm_triple, (
+        "triples[0] should be the provided LLMTriple"
+    )
 
 
 def test_llm_extraction_result_instantiation_with_empty_triples() -> None:

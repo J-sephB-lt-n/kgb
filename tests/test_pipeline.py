@@ -55,6 +55,10 @@ def _make_llm_triple(
 def _make_mock_client(result: LLMExtractionResult) -> MagicMock:
     """Return a mock ``AsyncOpenAI`` client whose ``beta.chat.completions.parse``
     always returns a response with ``choices[0].message.parsed`` set to *result*.
+
+    The mock response includes ``usage.prompt_tokens = 10`` and
+    ``usage.completion_tokens = 5`` so that the pipeline's token accumulation
+    receives valid integers.
     """
     mock_message = MagicMock()
     mock_message.parsed = result
@@ -62,8 +66,13 @@ def _make_mock_client(result: LLMExtractionResult) -> MagicMock:
     mock_choice = MagicMock()
     mock_choice.message = mock_message
 
+    mock_usage = MagicMock()
+    mock_usage.prompt_tokens = 10
+    mock_usage.completion_tokens = 5
+
     mock_response = MagicMock()
     mock_response.choices = [mock_choice]
+    mock_response.usage = mock_usage
 
     mock_parse = AsyncMock(return_value=mock_response)
 
@@ -76,6 +85,9 @@ def _make_mock_client(result: LLMExtractionResult) -> MagicMock:
 def _make_multi_result_client(results: list[LLMExtractionResult]) -> MagicMock:
     """Return a mock client whose parse call returns each element of *results*
     in order (one result per API call, cycling if exhausted).
+
+    Each mock response includes ``usage.prompt_tokens = 10`` and
+    ``usage.completion_tokens = 5`` to satisfy the pipeline's token accounting.
     """
 
     def _build_response(result: LLMExtractionResult) -> MagicMock:
@@ -83,8 +95,12 @@ def _make_multi_result_client(results: list[LLMExtractionResult]) -> MagicMock:
         mock_message.parsed = result
         mock_choice = MagicMock()
         mock_choice.message = mock_message
+        mock_usage = MagicMock()
+        mock_usage.prompt_tokens = 10
+        mock_usage.completion_tokens = 5
         mock_response = MagicMock()
         mock_response.choices = [mock_choice]
+        mock_response.usage = mock_usage
         return mock_response
 
     responses = [_build_response(r) for r in results]
@@ -415,8 +431,12 @@ async def test_run_pipeline_deduplicates_identical_triples_from_overlapping_chun
     mock_message.parsed = same_result
     mock_choice = MagicMock()
     mock_choice.message = mock_message
+    mock_usage = MagicMock()
+    mock_usage.prompt_tokens = 10
+    mock_usage.completion_tokens = 5
     mock_response = MagicMock()
     mock_response.choices = [mock_choice]
+    mock_response.usage = mock_usage
 
     client = MagicMock()
     client.beta.chat.completions.parse = AsyncMock(return_value=mock_response)
@@ -827,3 +847,105 @@ def test_cli_extract_verbose_flag_sets_debug_logging(tmp_path: Path) -> None:
 
     # Reset logging level to avoid bleeding into subsequent tests
     logging.getLogger().setLevel(logging.WARNING)
+
+
+# ---------------------------------------------------------------------------
+# Group 10: Token usage — summary output and accumulation
+# ---------------------------------------------------------------------------
+
+
+async def test_run_pipeline_summary_contains_input_tokens_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """run_pipeline prints a summary line containing 'Input tokens:'."""
+    input_file = tmp_path / "doc.txt"
+    input_file.write_text("Alice works at Acme Corp.")
+    output_file = tmp_path / "graph.json"
+
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
+
+    await run_pipeline(
+        input_files=(str(input_file),),
+        output=str(output_file),
+        model="test-model",
+        entities=(),
+        relationships=(),
+        chunk_size=4000,
+        chunk_overlap=200,
+        concurrency=1,
+        client=client,
+        confirm=False,
+        progress=False,
+    )
+
+    captured = capsys.readouterr()
+    assert "Input tokens:" in captured.out, (
+        f"Summary output must contain 'Input tokens:'. Got:\n{captured.out}"
+    )
+
+
+async def test_run_pipeline_summary_contains_output_tokens_label(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """run_pipeline prints a summary line containing 'Output tokens:'."""
+    input_file = tmp_path / "doc.txt"
+    input_file.write_text("Alice works at Acme Corp.")
+    output_file = tmp_path / "graph.json"
+
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
+
+    await run_pipeline(
+        input_files=(str(input_file),),
+        output=str(output_file),
+        model="test-model",
+        entities=(),
+        relationships=(),
+        chunk_size=4000,
+        chunk_overlap=200,
+        concurrency=1,
+        client=client,
+        confirm=False,
+        progress=False,
+    )
+
+    captured = capsys.readouterr()
+    assert "Output tokens:" in captured.out, (
+        f"Summary output must contain 'Output tokens:'. Got:\n{captured.out}"
+    )
+
+
+async def test_run_pipeline_summary_token_counts_match_mock_usage(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """The token counts in the summary equal the sum of mock usage values across all chunks.
+
+    The mock client returns prompt_tokens=10 and completion_tokens=5 per call.
+    A single-chunk document therefore produces Input tokens: 10 and Output tokens: 5.
+    """
+    input_file = tmp_path / "doc.txt"
+    input_file.write_text("Alice works at Acme Corp.")
+    output_file = tmp_path / "graph.json"
+
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
+
+    await run_pipeline(
+        input_files=(str(input_file),),
+        output=str(output_file),
+        model="test-model",
+        entities=(),
+        relationships=(),
+        chunk_size=4000,
+        chunk_overlap=200,
+        concurrency=1,
+        client=client,
+        confirm=False,
+        progress=False,
+    )
+
+    captured = capsys.readouterr()
+    assert "10" in captured.out, (
+        f"Summary must contain the input token count (10). Got:\n{captured.out}"
+    )
+    assert "5" in captured.out, (
+        f"Summary must contain the output token count (5). Got:\n{captured.out}"
+    )
