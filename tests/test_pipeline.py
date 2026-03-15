@@ -107,9 +107,7 @@ async def test_run_pipeline_creates_output_file(tmp_path: Path) -> None:
     input_file.write_text("Alice works at Acme Corp. She joined in 2020.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -134,9 +132,7 @@ async def test_run_pipeline_output_is_valid_json(tmp_path: Path) -> None:
     input_file.write_text("Alice works at Acme Corp. She joined in 2020.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -162,9 +158,7 @@ async def test_run_pipeline_output_has_nodes_and_links_keys(tmp_path: Path) -> N
     input_file.write_text("Alice works at Acme Corp. She joined in 2020.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -185,14 +179,18 @@ async def test_run_pipeline_output_has_nodes_and_links_keys(tmp_path: Path) -> N
     assert "links" in data, "Output JSON must have a 'links' top-level key"
 
 
-async def test_run_pipeline_output_has_at_least_one_node_and_edge(tmp_path: Path) -> None:
+async def test_run_pipeline_output_has_at_least_one_node_and_edge(
+    tmp_path: Path,
+) -> None:
     """When the LLM returns a triple, the output graph has at least 1 node and 1 edge."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("Alice works at Acme Corp. She joined in 2020.")
     output_file = tmp_path / "graph.json"
 
     client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")])
+        LLMExtractionResult(
+            triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")]
+        )
     )
 
     await run_pipeline(
@@ -317,10 +315,16 @@ async def test_run_pipeline_multi_file_combines_nodes(tmp_path: Path) -> None:
     output_file = tmp_path / "graph.json"
 
     # Each file produces one chunk → two API calls total
-    client = _make_multi_result_client([
-        LLMExtractionResult(triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")]),
-        LLMExtractionResult(triples=[_make_llm_triple("Bob", "works-at", "Globex")]),
-    ])
+    client = _make_multi_result_client(
+        [
+            LLMExtractionResult(
+                triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")]
+            ),
+            LLMExtractionResult(
+                triples=[_make_llm_triple("Bob", "works-at", "Globex")]
+            ),
+        ]
+    )
 
     await run_pipeline(
         input_files=(str(file1), str(file2)),
@@ -343,7 +347,9 @@ async def test_run_pipeline_multi_file_combines_nodes(tmp_path: Path) -> None:
     assert "bob" in node_ids, "Graph must contain node 'bob' from file 2"
 
 
-async def test_run_pipeline_multi_file_provenance_identifies_source(tmp_path: Path) -> None:
+async def test_run_pipeline_multi_file_provenance_identifies_source(
+    tmp_path: Path,
+) -> None:
     """Provenance on each edge correctly identifies the source file it came from."""
     file1 = tmp_path / "doc1.txt"
     file2 = tmp_path / "doc2.txt"
@@ -351,10 +357,16 @@ async def test_run_pipeline_multi_file_provenance_identifies_source(tmp_path: Pa
     file2.write_text("Bob works at Globex.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_multi_result_client([
-        LLMExtractionResult(triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")]),
-        LLMExtractionResult(triples=[_make_llm_triple("Bob", "works-at", "Globex")]),
-    ])
+    client = _make_multi_result_client(
+        [
+            LLMExtractionResult(
+                triples=[_make_llm_triple("Alice", "works-at", "Acme Corp")]
+            ),
+            LLMExtractionResult(
+                triples=[_make_llm_triple("Bob", "works-at", "Globex")]
+            ),
+        ]
+    )
 
     await run_pipeline(
         input_files=(str(file1), str(file2)),
@@ -435,7 +447,9 @@ async def test_run_pipeline_deduplicates_identical_triples_from_overlapping_chun
 # ---------------------------------------------------------------------------
 
 
-async def test_run_pipeline_empty_llm_response_creates_output_file(tmp_path: Path) -> None:
+async def test_run_pipeline_empty_llm_response_creates_output_file(
+    tmp_path: Path,
+) -> None:
     """When the LLM returns no triples, run_pipeline still writes the output file."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("Some text that yields no entities.")
@@ -462,7 +476,9 @@ async def test_run_pipeline_empty_llm_response_creates_output_file(tmp_path: Pat
     )
 
 
-async def test_run_pipeline_empty_llm_response_produces_empty_graph(tmp_path: Path) -> None:
+async def test_run_pipeline_empty_llm_response_produces_empty_graph(
+    tmp_path: Path,
+) -> None:
     """When the LLM returns no triples, both 'nodes' and 'links' lists are empty."""
     input_file = tmp_path / "doc.txt"
     input_file.write_text("Some text that yields no entities.")
@@ -485,8 +501,12 @@ async def test_run_pipeline_empty_llm_response_produces_empty_graph(tmp_path: Pa
     )
 
     data = json.loads(output_file.read_text())
-    assert data["nodes"] == [], "nodes list must be empty when no triples were extracted"
-    assert data["links"] == [], "links list must be empty when no triples were extracted"
+    assert data["nodes"] == [], (
+        "nodes list must be empty when no triples were extracted"
+    )
+    assert data["links"] == [], (
+        "links list must be empty when no triples were extracted"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -502,9 +522,7 @@ async def test_run_pipeline_summary_contains_nodes_label(
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -534,9 +552,7 @@ async def test_run_pipeline_summary_contains_edges_label(
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -566,9 +582,7 @@ async def test_run_pipeline_summary_contains_triples_extracted_label(
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -598,9 +612,7 @@ async def test_run_pipeline_summary_contains_duplicates_removed_label(
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    client = _make_mock_client(
-        LLMExtractionResult(triples=[_make_llm_triple()])
-    )
+    client = _make_mock_client(LLMExtractionResult(triples=[_make_llm_triple()]))
 
     await run_pipeline(
         input_files=(str(input_file),),
@@ -637,7 +649,7 @@ def test_cli_extract_aborts_when_user_declines_confirmation(tmp_path: Path) -> N
 
     mock_parse = AsyncMock()
 
-    runner = CliRunner(mix_stderr=False)
+    runner = CliRunner()
     env = {
         "OPENAI_API_KEY": "test-key",
         "OPENAI_BASE_URL": "https://example.com",
@@ -654,9 +666,12 @@ def test_cli_extract_aborts_when_user_declines_confirmation(tmp_path: Path) -> N
                 cli,
                 [
                     "extract",
-                    "--input", str(input_file),
-                    "--output", str(output_file),
-                    "--model", "test-model",
+                    "--input",
+                    str(input_file),
+                    "--output",
+                    str(output_file),
+                    "--model",
+                    "test-model",
                 ],
                 input="n\n",
             )
@@ -680,7 +695,7 @@ def test_cli_extract_aborts_when_confirmation_prompt_receives_n(tmp_path: Path) 
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    runner = CliRunner(mix_stderr=False)
+    runner = CliRunner()
     env = {
         "OPENAI_API_KEY": "test-key",
         "OPENAI_BASE_URL": "https://example.com",
@@ -694,9 +709,12 @@ def test_cli_extract_aborts_when_confirmation_prompt_receives_n(tmp_path: Path) 
                 cli,
                 [
                     "extract",
-                    "--input", str(input_file),
-                    "--output", str(output_file),
-                    "--model", "test-model",
+                    "--input",
+                    str(input_file),
+                    "--output",
+                    str(output_file),
+                    "--model",
+                    "test-model",
                 ],
                 input="n\n",
                 catch_exceptions=False,
@@ -761,7 +779,7 @@ def test_cli_extract_verbose_flag_sets_debug_logging(tmp_path: Path) -> None:
     input_file.write_text("Alice works at Acme Corp.")
     output_file = tmp_path / "graph.json"
 
-    runner = CliRunner(mix_stderr=False)
+    runner = CliRunner()
     env = {
         "OPENAI_API_KEY": "test-key",
         "OPENAI_BASE_URL": "https://example.com",
@@ -788,9 +806,12 @@ def test_cli_extract_verbose_flag_sets_debug_logging(tmp_path: Path) -> None:
                     cli,
                     [
                         "extract",
-                        "--input", str(input_file),
-                        "--output", str(output_file),
-                        "--model", "test-model",
+                        "--input",
+                        str(input_file),
+                        "--output",
+                        str(output_file),
+                        "--model",
+                        "test-model",
                         "--verbose",
                     ],
                     catch_exceptions=True,
