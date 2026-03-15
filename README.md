@@ -5,25 +5,29 @@
 ## Setup and Installation
 
 ### Prerequisites
+
 - Python 3.13+
 - An OpenAI-compatible API endpoint
 
 ### Install
+
 ```bash
 uv sync
 ```
 
 ### Environment Variables
+
 ```bash
 export OPENAI_API_KEY="your-api-key"
 export OPENAI_BASE_URL="your-openai-base-url"
 ```
 
 ### Usage
+
 ```bash
 kgb extract \
   --input document.txt \
-  --output graph.json \
+  --output output/graph.json \
   --model azure.gpt-5-mini \
   --entities person organization technology \
   --relationships works-on depends-on \
@@ -32,6 +36,7 @@ kgb extract \
 ```
 
 ### Running Tests
+
 ```bash
 uv run pytest tests/
 ```
@@ -93,6 +98,7 @@ The pipeline follows a linear flow through four feature packages:
 4. **output** → Builds NetworkX graph with provenance metadata and exports to JSON
 
 **Design principles:**
+
 - Clean module boundaries with minimal coupling between packages
 - Async processing with configurable concurrency (`asyncio.Semaphore`)
 - Fail-fast error handling (crashes with full stack trace on LLM failures)
