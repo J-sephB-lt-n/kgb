@@ -33,9 +33,11 @@ uv run kgb extract \
   --input document.txt \
   --output output/graph.json \
   --model azure.gpt-5-mini \
-  --entities person organization technology \
-  --relationships works-on depends-on \
+  --entities "person organization technology" \
+  --relationships "works-on depends-on" \
   --concurrency 5 \
+  [--chunk-size 4000] \
+  [--chunk-overlap 500] \
   [--verbose]
 ```
 

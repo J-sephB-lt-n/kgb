@@ -21,6 +21,28 @@ from kgb.visualisation.renderer import render_html
 from kgb.visualisation.validator import validate_graph_json
 
 
+def _split_whitespace_or_comma(
+    _ctx: click.Context, _param: click.Parameter, value: str | None
+) -> tuple[str, ...]:
+    """Split a single option string on whitespace and/or commas.
+
+    This lets users write either::
+
+        --entities "person technology project"
+
+    or::
+
+        --entities "person,technology,project"
+
+    Returns an empty tuple when the option is omitted.
+    """
+    if not value:
+        return ()
+    return tuple(
+        part.strip() for part in value.replace(",", " ").split() if part.strip()
+    )
+
+
 @click.group()
 def cli() -> None:
     """KGB — Knowledge Graph Builder.
@@ -53,15 +75,15 @@ def cli() -> None:
 )
 @click.option(
     "--entities",
-    multiple=True,
-    default=(),
-    help="Entity types to extract (e.g. person organization). Unconstrained if omitted.",
+    default=None,
+    callback=_split_whitespace_or_comma,
+    help="Entity types to extract, space- or comma-separated (e.g. 'person organization'). Unconstrained if omitted.",
 )
 @click.option(
     "--relationships",
-    multiple=True,
-    default=(),
-    help="Relationship types to extract (e.g. works-on depends-on). Unconstrained if omitted.",
+    default=None,
+    callback=_split_whitespace_or_comma,
+    help="Relationship types to extract, space- or comma-separated (e.g. 'works-on depends-on'). Unconstrained if omitted.",
 )
 @click.option(
     "--chunk-size",
