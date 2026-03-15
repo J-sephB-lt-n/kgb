@@ -2,6 +2,8 @@
 
 **KGB** is a Python CLI tool that extracts knowledge graph triples from raw text documents using a Large Language Model (LLM). It produces a JSON knowledge graph file compatible with both [NetworkX](https://networkx.org/) and [D3.js](https://d3js.org/).
 
+WARNING: This codebase was created by LLM coding agents without supervision - I wanted to test out my [Ralph Wiggum](https://ghuntley.com/loop/) agent harness.
+
 ## Setup and Installation
 
 ### Prerequisites
@@ -25,7 +27,7 @@ export OPENAI_BASE_URL="your-openai-base-url"
 ### Usage
 
 ```bash
-kgb extract \
+uv run kgb extract \
   --input document.txt \
   --output output/graph.json \
   --model azure.gpt-5-mini \
